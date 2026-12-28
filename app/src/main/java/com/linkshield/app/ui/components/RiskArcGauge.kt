@@ -37,24 +37,27 @@ fun RiskArcGauge(
     val targetFraction = if (maxValue <= 0) 0f else (value.toFloat() / maxValue.toFloat()).coerceIn(0f, 1f)
     val animatedFraction by animateFloatAsState(
         targetValue = targetFraction,
-        animationSpec = tween(durationMillis = 320),
+        animationSpec = tween(durationMillis = 360),
         label = "risk_arc_sweep"
     )
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
+            .padding(vertical = 6.dp),
         contentAlignment = Alignment.BottomCenter
     ) {
         Canvas(
             modifier = Modifier
-                .width(if (isHomeMode) 236.dp else 196.dp)
-                .height(if (isHomeMode) 132.dp else 112.dp)
+                .width(if (isHomeMode) 244.dp else 200.dp)
+                .height(if (isHomeMode) 138.dp else 114.dp)
         ) {
             val strokePx = if (isHomeMode) 24.dp.toPx() else 16.dp.toPx()
-            val arcDiameter = size.width - strokePx
-            val topLeft = Offset(strokePx / 2f, size.height - (arcDiameter / 2f) - strokePx / 2f)
+            val arcDiameter = size.width - strokePx * 1.4f
+            val topLeft = Offset(
+                (size.width - arcDiameter) / 2f,
+                size.height - (arcDiameter / 2f) - 10.dp.toPx()
+            )
             val arcSize = Size(arcDiameter, arcDiameter)
 
             drawArc(
@@ -68,9 +71,30 @@ fun RiskArcGauge(
             )
 
             if (animatedFraction > 0f) {
+                val glowBase = if (isHomeMode) Color(0xFF99F6E4) else accentColor
+                // Multi-pass soft outer glow approximating SVG blur filter
+                drawArc(
+                    color = glowBase.copy(alpha = 0.14f),
+                    startAngle = 180f,
+                    sweepAngle = 180f * animatedFraction,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokePx + 18.dp.toPx(), cap = StrokeCap.Butt)
+                )
+                drawArc(
+                    color = glowBase.copy(alpha = 0.24f),
+                    startAngle = 180f,
+                    sweepAngle = 180f * animatedFraction,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokePx + 8.dp.toPx(), cap = StrokeCap.Butt)
+                )
+
                 val sweepBrush = if (isHomeMode) {
                     Brush.horizontalGradient(
-                        listOf(Color(0xFF99F6E4), Color.White, Color(0xFFCFFAFE))
+                        listOf(Color(0xFF99F6E4), Color(0xFFECFEFF), Color.White, Color(0xFFCFFAFE))
                     )
                 } else {
                     Brush.horizontalGradient(
@@ -95,14 +119,15 @@ fun RiskArcGauge(
         ) {
             Text(
                 text = displayValue,
-                fontSize = 30.sp,
+                fontSize = if (isHomeMode) 36.sp else 28.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White
             )
             Text(
                 text = caption,
                 fontSize = 11.sp,
-                color = LinkShieldColors.TextSecondary
+                fontWeight = FontWeight.Medium,
+                color = Color(0xFFCBE8EF)
             )
         }
     }

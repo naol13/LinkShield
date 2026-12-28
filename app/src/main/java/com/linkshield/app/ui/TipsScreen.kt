@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,101 +12,39 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.linkshield.app.ui.i18n.AppLang
+import com.linkshield.app.ui.i18n.AppStrings
 import com.linkshield.app.ui.theme.LinkShieldColors
 
-private data class SecurityTip(
-    val id: String,
-    val category: String,
-    val title: String,
-    val summary: String,
-    val points: List<String>
-)
-
-private val offlineTips = listOf(
-    SecurityTip(
-        "telegram_hijack",
-        "Telegram Safety",
-        "Stopping Telegram Account Takeovers",
-        "Fake voting contests, free Premium/Stars gifts, and tg://login QR codes let hackers control your account.",
-        listOf(
-            "1. Open Telegram -> Settings -> Devices and terminate every unknown session immediately.",
-            "2. Turn on Two-Step Verification (Settings -> Privacy & Security -> Two-Step Verification).",
-            "3. Never share your 5-digit Telegram login code with anyone.",
-            "4. Warn group admins and contacts right away if a link was tapped."
-        )
-    ),
-    SecurityTip(
-        "phishing",
-        "Awareness",
-        "Recognizing Phishing Messages",
-        "Phishing links imitate banks, universities, mobile money services, or government portals to create urgency.",
-        listOf(
-            "Be cautious when messages threaten sudden account suspension.",
-            "Watch for unexpected prize or reward claims on Telegram, WhatsApp, or SMS.",
-            "Verify through an official app or phone number before tapping unfamiliar links."
-        )
-    ),
-    SecurityTip(
-        "urls",
-        "URL Inspection",
-        "How to Read a Website Address",
-        "Read the real domain name right before the first slash (/) and after any @ symbol.",
-        listOf(
-            "Punycode domains starting with xn-- may mimic trusted names.",
-            "Excessive subdomains can hide the real owner on the right.",
-            "Shortened links obscure their final destination."
-        )
-    ),
-    SecurityTip(
-        "passwords",
-        "Credentials",
-        "Protecting Your Passwords",
-        "Only enter passwords on official websites or apps opened directly.",
-        listOf(
-            "Use unique passwords for banking, email, and social accounts.",
-            "Never sign in from a link posted in an unverified group chat."
-        )
-    ),
-    SecurityTip(
-        "otp",
-        "OTP Safety",
-        "Keep One-Time Passwords Private",
-        "An OTP acts like a temporary key to your account or wallet.",
-        listOf(
-            "Legitimate support staff never ask for SMS verification codes.",
-            "Never enter an OTP on a page linked from a surprise reward message."
-        )
-    ),
-    SecurityTip(
-        "https",
-        "Encryption",
-        "HTTP vs. HTTPS Explained",
-        "HTTPS encrypts traffic using TLS while HTTP sends data in plain text.",
-        listOf(
-            "Avoid entering personal data on unencrypted HTTP pages.",
-            "Remember that phishing sites can still use HTTPS — check the domain name too."
-        )
-    )
-)
-
 @Composable
-fun TipsScreen() {
-    var expandedId by remember { mutableStateOf(offlineTips.first().id) }
+fun TipsScreen(lang: AppLang = AppLang.EN) {
+    val t = AppStrings.of(lang)
+    var expandedId by remember(lang) { mutableStateOf(t.tips.first().id) }
 
     Column(
         modifier = Modifier
@@ -116,51 +55,144 @@ fun TipsScreen() {
             modifier = Modifier
                 .fillMaxWidth()
                 .background(LinkShieldColors.HeaderBrush)
-                .padding(horizontal = 20.dp, vertical = 18.dp)
+                .padding(horizontal = 18.dp, vertical = 16.dp)
         ) {
-            Text("Security Tips", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(t.tipsTitle, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
             Text(
-                "Offline phishing awareness & safe browsing guide",
-                color = LinkShieldColors.TextSecondary,
-                fontSize = 11.sp
+                text = t.tipsSubtitle,
+                color = Color(0xFFC5E4EC),
+                fontSize = 11.5.sp,
+                modifier = Modifier.padding(top = 2.dp)
             )
         }
 
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 18.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(offlineTips, key = { it.id }) { tip ->
+            // Emergency Telegram Recovery Checklist
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(LinkShieldColors.RiskHigh.copy(alpha = 0.12f))
+                        .border(1.dp, LinkShieldColors.RiskHigh.copy(alpha = 0.42f), RoundedCornerShape(16.dp))
+                        .padding(14.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Shield, contentDescription = null, tint = LinkShieldColors.RiskHigh, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(7.dp))
+                        Text(t.recoveryTitle, color = Color(0xFFFECACA), fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    t.recoverySteps.forEachIndexed { idx, step ->
+                        Row(
+                            modifier = Modifier.padding(bottom = if (idx < t.recoverySteps.lastIndex) 8.dp else 0.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(top = 1.dp)
+                                    .size(18.dp)
+                                    .clip(CircleShape)
+                                    .background(LinkShieldColors.RiskHigh.copy(alpha = 0.30f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = (idx + 1).toString(),
+                                    color = Color.White,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Column(modifier = Modifier.padding(start = 8.dp)) {
+                                Text(step.title, color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    text = step.detail,
+                                    color = Color(0xE6FECACA),
+                                    fontSize = 10.5.sp,
+                                    lineHeight = 15.sp,
+                                    modifier = Modifier.padding(top = 1.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            items(t.tips, key = { it.id }) { tip ->
                 val isExpanded = expandedId == tip.id
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(LinkShieldColors.Surface)
-                        .border(1.dp, LinkShieldColors.Hairline, RoundedCornerShape(16.dp))
+                        .background(LinkShieldColors.GlassRowBrush)
+                        .border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(16.dp))
                         .clickable { expandedId = if (isExpanded) "" else tip.id }
-                        .padding(16.dp)
+                        .padding(14.dp)
                 ) {
-                    Row(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(tip.category, color = LinkShieldColors.Accent, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                            Text(tip.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                text = tip.category,
+                                color = if (tip.highlight) Color(0xFFFCA5A5) else LinkShieldColors.TealSoft,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = tip.title,
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(top = 1.dp)
+                            )
                         }
+                        Icon(
+                            imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = LinkShieldColors.TextMuted,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                     if (isExpanded) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(tip.summary, color = LinkShieldColors.TextSecondary, fontSize = 12.sp, lineHeight = 18.sp)
+                        Spacer(Modifier.height(9.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(Color(0x12FFFFFF))
+                        )
+                        Spacer(Modifier.height(9.dp))
+                        Text(tip.summary, color = Color(0xFFB6CED9), fontSize = 11.5.sp, lineHeight = 16.5.sp)
                         Spacer(Modifier.height(8.dp))
                         tip.points.forEach { point ->
-                            Text(
-                                "•  $point",
-                                color = Color(0xFF95B2C2),
-                                fontSize = 12.sp,
-                                lineHeight = 18.sp,
-                                modifier = Modifier.padding(top = 4.dp)
-                            )
+                            Row(
+                                modifier = Modifier.padding(top = 4.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .padding(top = 6.dp)
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(LinkShieldColors.Accent)
+                                )
+                                Text(
+                                    text = point,
+                                    color = Color(0xFF95B2C2),
+                                    fontSize = 11.sp,
+                                    lineHeight = 16.sp,
+                                    modifier = Modifier.padding(start = 8.dp)
+                                )
+                            }
                         }
                     }
                 }

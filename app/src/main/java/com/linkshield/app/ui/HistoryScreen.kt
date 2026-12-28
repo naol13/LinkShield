@@ -4,16 +4,24 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,20 +38,25 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.linkshield.app.model.ScanHistory
 import com.linkshield.app.scanner.RiskLevel
+import com.linkshield.app.ui.i18n.AppLang
+import com.linkshield.app.ui.i18n.AppStrings
 import com.linkshield.app.ui.theme.LinkShieldColors
 
 @Composable
 fun HistoryScreen(
+    lang: AppLang = AppLang.EN,
     history: List<ScanHistory>,
     onOpenRecord: (ScanHistory) -> Unit,
     onDeleteRecord: (Long) -> Unit,
     onClearAll: () -> Unit
 ) {
+    val t = AppStrings.of(lang)
     var pendingDelete by remember { mutableStateOf<ScanHistory?>(null) }
     var showClearDialog by remember { mutableStateOf(false) }
 
@@ -56,21 +69,32 @@ fun HistoryScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(LinkShieldColors.HeaderBrush)
-                .padding(horizontal = 20.dp, vertical = 18.dp),
+                .padding(horizontal = 18.dp, vertical = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
-                Text("Scan History", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(t.historyTitle, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "Stored privately on this device · ${history.size} saved",
-                    color = LinkShieldColors.TextSecondary,
-                    fontSize = 11.sp
+                    text = "${t.historySubtitle} · ${history.size}",
+                    color = Color(0xFFC5E4EC),
+                    fontSize = 11.5.sp,
+                    modifier = Modifier.padding(top = 2.dp)
                 )
             }
             if (history.isNotEmpty()) {
-                TextButton(onClick = { showClearDialog = true }) {
-                    Text("Clear All", color = Color(0xFFFCA5A5), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(LinkShieldColors.RiskHigh.copy(alpha = 0.16f))
+                        .border(1.dp, LinkShieldColors.RiskHigh.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                        .clickable { showClearDialog = true }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Delete, contentDescription = null, tint = Color(0xFFFCA5A5), modifier = Modifier.size(13.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(t.clear, color = Color(0xFFFCA5A5), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -79,14 +103,21 @@ fun HistoryScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(24.dp),
+                    .padding(horizontal = 18.dp, vertical = 28.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(LinkShieldColors.Surface)
+                    .border(1.dp, LinkShieldColors.Hairline, RoundedCornerShape(18.dp))
+                    .padding(horizontal = 20.dp, vertical = 32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("No scan history available.", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Icon(Icons.Default.History, contentDescription = null, tint = Color(0xFF4D7388), modifier = Modifier.size(34.dp))
+                Spacer(Modifier.height(10.dp))
+                Text(t.noHistory, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                 Text(
-                    "Completed URL scans are stored locally in SQLite so you can review them offline.",
+                    text = t.noHistorySub,
                     color = LinkShieldColors.TextMuted,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 6.dp)
                 )
             }
@@ -94,8 +125,8 @@ fun HistoryScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 items(history, key = { it.id }) { record ->
                     val riskColor = when (record.riskLevel) {
@@ -103,41 +134,65 @@ fun HistoryScreen(
                         RiskLevel.MEDIUM -> LinkShieldColors.RiskMedium
                         RiskLevel.LOW -> LinkShieldColors.RiskLow
                     }
+                    val isTelegramThreat = record.detectedIndicators.any {
+                        it.id.startsWith("telegram_")
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(LinkShieldColors.Surface)
-                            .border(1.dp, LinkShieldColors.Hairline, RoundedCornerShape(16.dp))
+                            .background(LinkShieldColors.GlassRowBrush)
+                            .border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(16.dp))
                             .clickable { onOpenRecord(record) }
-                            .padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 6.dp),
+                            .padding(start = 12.dp, top = 11.dp, bottom = 11.dp, end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(riskColor.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (record.riskLevel == RiskLevel.MEDIUM) Icons.Default.WarningAmber else Icons.Default.Shield,
+                                contentDescription = null,
+                                tint = riskColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 11.dp)
+                        ) {
                             Text(
-                                record.url,
+                                text = record.url,
                                 color = Color.White,
                                 fontFamily = FontFamily.Monospace,
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                "${record.riskLevel.label} Risk · ${record.riskScore}/100",
+                                text = buildString {
+                                    append("${record.riskLevel.label} · ${record.riskScore}/100")
+                                    if (isTelegramThreat) append(" · Telegram")
+                                },
                                 color = riskColor,
-                                fontSize = 11.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(top = 2.dp)
                             )
                             Text(
-                                record.scanDate,
-                                color = LinkShieldColors.TextMuted,
+                                text = record.scanDate,
+                                color = Color(0xFF668497),
                                 fontSize = 10.sp,
-                                modifier = Modifier.padding(top = 2.dp)
+                                modifier = Modifier.padding(top = 1.dp)
                             )
                         }
                         IconButton(onClick = { pendingDelete = record }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Delete record", tint = LinkShieldColors.TextMuted)
+                            Icon(Icons.Default.Delete, contentDescription = "Delete record", tint = LinkShieldColors.TextMuted, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -148,16 +203,17 @@ fun HistoryScreen(
     pendingDelete?.let { record ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("Delete scan record?") },
-            text = { Text("This removes this entry from your local device database.") },
+            containerColor = Color(0xFF091A2B),
+            title = { Text(t.deleteRecordTitle, color = Color.White) },
+            text = { Text(t.deleteRecordBody, color = LinkShieldColors.TextSecondary) },
             confirmButton = {
                 TextButton(onClick = {
                     onDeleteRecord(record.id)
                     pendingDelete = null
-                }) { Text("Delete", color = LinkShieldColors.RiskHigh) }
+                }) { Text(t.delete, color = LinkShieldColors.RiskHigh, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
+                TextButton(onClick = { pendingDelete = null }) { Text(t.cancel, color = LinkShieldColors.TextSecondary) }
             }
         )
     }
@@ -165,16 +221,17 @@ fun HistoryScreen(
     if (showClearDialog) {
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
-            title = { Text("Clear all history?") },
-            text = { Text("All ${history.size} saved scan records will be permanently removed.") },
+            containerColor = Color(0xFF091A2B),
+            title = { Text(t.clearAllTitle, color = Color.White) },
+            text = { Text(t.clearAllBody(history.size), color = LinkShieldColors.TextSecondary) },
             confirmButton = {
                 TextButton(onClick = {
                     onClearAll()
                     showClearDialog = false
-                }) { Text("Clear All", color = LinkShieldColors.RiskHigh) }
+                }) { Text(t.clear, color = LinkShieldColors.RiskHigh, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
-                TextButton(onClick = { showClearDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showClearDialog = false }) { Text(t.cancel, color = LinkShieldColors.TextSecondary) }
             }
         )
     }
