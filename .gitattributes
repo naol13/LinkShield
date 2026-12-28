@@ -5,7 +5,6 @@ server.ts linguist-vendored
 index.html linguist-vendored
 vite.config.ts linguist-vendored
 tsconfig.json linguist-vendored
-eslint.config.mjs linguist-vendored
 package.json linguist-vendored
 package-lock.json linguist-vendored
 bun.lock linguist-vendored

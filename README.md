@@ -24,6 +24,6 @@ If `:app:processDebugResources` fails offline looking for AAPT2 8.5.2, pass your
 
 ## Optional Live Integrations
 1. **Google Safe Browsing v4 proxy**: Set `SAFE_BROWSING_API_KEY` in the backend environment (`.env` / AI Studio Secrets) so `server.ts` serves `POST /api/threat-check`.
-2. **Community Scam Feed (Firestore)**: Deploy `firestore.rules` to Firebase project `modular-signal-54flp` via Firebase Console or CLI (`firebase deploy --only firestore:rules`). Review and harden rules before broad public release.
+2. **Community Scam Feed (built-in)**: Served directly by `server.ts` at `/api/community-reports` (persisted in `data/community-reports.json`) — no Firebase setup or subscription required.
 3. **Run unit tests**: `./gradlew testDebugUnitTest`
 4. **Run on physical phone**: Enable **Developer options → USB debugging**, connect via USB, and click **Run ▶** in Android Studio.
