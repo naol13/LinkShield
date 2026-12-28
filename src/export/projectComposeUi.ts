@@ -223,6 +223,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.linkshield.app.model.ScanHistory
 import com.linkshield.app.scanner.RiskLevel
+import com.linkshield.app.ui.components.DashboardWaveHalo
 import com.linkshield.app.ui.components.RiskArcGauge
 import com.linkshield.app.ui.theme.LinkShieldColors
 import com.linkshield.app.utils.UrlExtractor
@@ -280,13 +281,16 @@ fun HomeScreen(
                 lineHeight = 19.sp
             )
 
-            RiskArcGauge(
-                value = if (history.isEmpty()) 3 else history.size,
-                maxValue = if (history.isEmpty()) 10 else maxOf(10, history.size),
-                displayValue = history.size.toString(),
-                caption = "Links scanned locally",
-                isHomeMode = true
-            )
+            Box(modifier = Modifier.fillMaxWidth()) {
+                DashboardWaveHalo()
+                RiskArcGauge(
+                    value = if (history.isEmpty()) 75 else ((history.size.toFloat() / maxOf(10, history.size)) * 100).toInt().coerceIn(20, 100),
+                    maxValue = 100,
+                    displayValue = history.size.toString(),
+                    caption = "Total Links Scanned",
+                    isHomeMode = true
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -529,6 +533,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.linkshield.app.scanner.RiskLevel
 import com.linkshield.app.scanner.ScanResult
+import com.linkshield.app.ui.components.EarthHorizonBanner
 import com.linkshield.app.ui.components.RiskArcGauge
 import com.linkshield.app.ui.theme.LinkShieldColors
 
@@ -570,6 +575,8 @@ fun ResultScreen(result: ScanResult, onBack: () -> Unit) {
             modifier = Modifier.padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            EarthHorizonBanner(riskColor = riskColor)
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1083,11 +1090,12 @@ import com.linkshield.app.ui.HistoryScreen
 import com.linkshield.app.ui.HomeScreen
 import com.linkshield.app.ui.ResultScreen
 import com.linkshield.app.ui.TipsScreen
+import com.linkshield.app.ui.WelcomeScreen
 import com.linkshield.app.ui.theme.LinkShieldColors
 import com.linkshield.app.ui.theme.LinkShieldTheme
 import com.linkshield.app.utils.UrlExtractor
 
-private enum class Screen { HOME, RESULT, HISTORY, TIPS }
+private enum class Screen { WELCOME, HOME, RESULT, HISTORY, TIPS }
 
 class MainActivity : ComponentActivity() {
 
@@ -1101,7 +1109,11 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             LinkShieldTheme {
-                var currentScreen by remember { mutableStateOf(Screen.HOME) }
+                var currentScreen by remember {
+                    mutableStateOf(
+                        if (incomingSharedText.value != null) Screen.HOME else Screen.WELCOME
+                    )
+                }
                 var urlInput by remember { mutableStateOf("") }
                 var validationError by remember { mutableStateOf<String?>(null) }
                 var sharedNotice by remember { mutableStateOf<String?>(null) }
@@ -1127,30 +1139,36 @@ class MainActivity : ComponentActivity() {
                 Scaffold(
                     containerColor = LinkShieldColors.Canvas,
                     bottomBar = {
-                        NavigationBar(containerColor = LinkShieldColors.BottomBar) {
-                            NavigationBarItem(
-                                selected = currentScreen == Screen.HOME || currentScreen == Screen.RESULT,
-                                onClick = { currentScreen = Screen.HOME },
-                                icon = { Icon(Icons.Default.Home, contentDescription = "Home") },
-                                label = { Text("Home") }
-                            )
-                            NavigationBarItem(
-                                selected = currentScreen == Screen.HISTORY,
-                                onClick = { currentScreen = Screen.HISTORY },
-                                icon = { Icon(Icons.Default.History, contentDescription = "History") },
-                                label = { Text("History") }
-                            )
-                            NavigationBarItem(
-                                selected = currentScreen == Screen.TIPS,
-                                onClick = { currentScreen = Screen.TIPS },
-                                icon = { Icon(Icons.Default.MenuBook, contentDescription = "Tips") },
-                                label = { Text("Tips") }
-                            )
+                        if (currentScreen != Screen.WELCOME) {
+                            NavigationBar(containerColor = LinkShieldColors.BottomBar) {
+                                NavigationBarItem(
+                                    selected = currentScreen == Screen.HOME || currentScreen == Screen.RESULT,
+                                    onClick = { currentScreen = Screen.HOME },
+                                    icon = { Icon(Icons.Default.Home, contentDescription = "Home") },
+                                    label = { Text("Home") }
+                                )
+                                NavigationBarItem(
+                                    selected = currentScreen == Screen.HISTORY,
+                                    onClick = { currentScreen = Screen.HISTORY },
+                                    icon = { Icon(Icons.Default.History, contentDescription = "History") },
+                                    label = { Text("History") }
+                                )
+                                NavigationBarItem(
+                                    selected = currentScreen == Screen.TIPS,
+                                    onClick = { currentScreen = Screen.TIPS },
+                                    icon = { Icon(Icons.Default.MenuBook, contentDescription = "Tips") },
+                                    label = { Text("Tips") }
+                                )
+                            }
                         }
                     }
                 ) { innerPadding ->
                     Box(modifier = Modifier.padding(innerPadding)) {
                         when (currentScreen) {
+                            Screen.WELCOME -> WelcomeScreen(
+                                onGetStarted = { currentScreen = Screen.HOME }
+                            )
+
                             Screen.HOME -> HomeScreen(
                                 urlInput = urlInput,
                                 onUrlChange = {

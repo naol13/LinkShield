@@ -1,11 +1,13 @@
 import JSZip from 'jszip';
 import { CONFIG_AND_TEST_FILES, ProjectFile } from './projectConfigFiles.ts';
+import { COMPOSE_AURORA_FILES } from './projectComposeAurora.ts';
 import { COMPOSE_UI_FILES } from './projectComposeUi.ts';
 import { CORE_KOTLIN_FILES } from './projectCoreKotlin.ts';
 
 export type { ProjectFile };
 
 export const KOTLIN_PROJECT_FILES: ProjectFile[] = [
+  ...COMPOSE_AURORA_FILES,
   ...COMPOSE_UI_FILES,
   ...CORE_KOTLIN_FILES,
   ...CONFIG_AND_TEST_FILES,
