@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">LinkShield</string>
+    <string name="telegram_alert_title">የቴሌግራም አካውንት ጠለፋ ማስጠንቀቂያ</string>
+    <string name="telegram_alert_body">ስልክ ቁጥርዎን፣ ባለ 5-አሃዝ የቴሌግራም ኮድ ወይም የ2FA የይለፍ ቃል በፍጹም አያስገቡ። ያልታመነ የመግቢያ QR አይስካኑ።</string>
+    <string name="action_open_safely">በብራውዘር ክፈት</string>
+    <string name="action_stay_safe">ሰርዝ እና ደህንነትህን ጠብቅ</string>
+    <string name="recovery_title">የቴሌግራም ማጭበርበር ሊንክ ተጭነዋል?</string>
+    <string name="recovery_step_1">1. ቴሌግራም → Settings → Devices በመግባት ያልተለመዱ መሳሪያዎችን ያቋርጡ።</string>
+    <string name="recovery_step_2">2. ሁለት-ደረጃ ማረጋገጫ (2FA) ያብሩ።</string>
+    <string name="recovery_step_3">3. ባለ 5-አሃዝ የመግቢያ ኮድ በፍጹም አይስጡ።</string>
+    <string name="recovery_step_4">4. ቡድኖችንና ጓደኞችን በፍጥነት ያስጠንቅቁ።</string>
+</resources>

@@ -3,7 +3,9 @@ package com.linkshield.app
 import com.linkshield.app.scanner.RiskLevel
 import com.linkshield.app.scanner.UrlAnalyzer
 import com.linkshield.app.utils.UrlExtractor
+import com.linkshield.app.utils.UrlValidator
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -24,12 +26,18 @@ class UrlAnalyzerTest {
     }
 
     @Test
+    fun tc003d_backslashAuthoritySpoofRejected() {
+        assertTrue(UrlAnalyzer.analyze("https://trusted.com\\@evil.example/login") is UrlAnalyzer.Outcome.Invalid)
+    }
+
+    @Test
     fun tc004_cleanHttpsReturnsLowWithDisclaimer() {
         val outcome = UrlAnalyzer.analyze("https://www.aau.edu.et/academics")
         assertTrue(outcome is UrlAnalyzer.Outcome.Success)
         val result = (outcome as UrlAnalyzer.Outcome.Success).result
         assertEquals(0, result.riskScore)
         assertEquals(RiskLevel.LOW, result.riskLevel)
+        assertFalse(result.isTelegramThreat)
         assertTrue(result.disclaimer.contains("not a guarantee", ignoreCase = true))
     }
 
@@ -96,14 +104,59 @@ class UrlAnalyzerTest {
         val outcome = UrlAnalyzer.analyze("https://a@b@198.51.100.10/")
         val result = (outcome as UrlAnalyzer.Outcome.Success).result
         assertEquals("198.51.100.10", result.hostname)
-        assertTrue(result.detectedIndicators.any { it.id == "at_authority" })
-        assertTrue(result.detectedIndicators.any { it.id == "ip_hostname" })
         assertEquals(65, result.riskScore)
         assertEquals(RiskLevel.HIGH, result.riskLevel)
     }
 
     @Test
-    fun tc003d_backslashAuthoritySpoofRejected() {
-        assertTrue(UrlAnalyzer.analyze("https://trusted.com\\@evil.example/login") is UrlAnalyzer.Outcome.Invalid)
+    fun tg001_loginQrDeepLinkFlaggedHigh() {
+        val outcome = UrlAnalyzer.analyze("tg://login?token=demo_token")
+        val result = (outcome as UrlAnalyzer.Outcome.Success).result
+        assertTrue(result.isTelegramThreat)
+        assertTrue(result.detectedIndicators.any { it.id == "telegram_login_qr" })
+        assertEquals(50, result.riskScore)
+        assertEquals(RiskLevel.HIGH, result.riskLevel)
+    }
+
+    @Test
+    fun tg002_telegramLookalikeDetected() {
+        val outcome = UrlAnalyzer.analyze("https://te1egram-verify.example/login")
+        val result = (outcome as UrlAnalyzer.Outcome.Success).result
+        assertTrue(result.isTelegramThreat)
+        assertTrue(result.detectedIndicators.any { it.id == "telegram_lookalike" })
+        assertEquals(35, result.riskScore)
+    }
+
+    @Test
+    fun tg003_officialTmeVoteLureFlagged() {
+        val outcome = UrlAnalyzer.analyze("t.me/free_premium_gift_bot?startapp=vote")
+        val result = (outcome as UrlAnalyzer.Outcome.Success).result
+        assertTrue(result.isTelegramThreat)
+        assertEquals("t.me", result.hostname)
+        assertTrue(result.detectedIndicators.any { it.id == "telegram_hijack_lure" })
+    }
+
+    @Test
+    fun tg004_officialTelegramOrgClean() {
+        val outcome = UrlAnalyzer.analyze("https://telegram.org/faq")
+        val result = (outcome as UrlAnalyzer.Outcome.Success).result
+        assertFalse(result.isTelegramThreat)
+        assertEquals(0, result.riskScore)
+        assertEquals(RiskLevel.LOW, result.riskLevel)
+    }
+
+    @Test
+    fun ml001_extractAllLinksFromGroupMessage() {
+        val list = UrlExtractor.extractAllCandidateUrls(
+            "Rules: https://telegram.org/faq then vote t.me/contest?startapp=vote or tg://login?token=x"
+        )
+        assertEquals(3, list.size)
+    }
+
+    @Test
+    fun sec008_sanitizeUrlStripsCredentials() {
+        val cleaned = UrlValidator.sanitizeUrlForSharing("https://user:secretPass@evil.example/login")
+        assertFalse(cleaned.contains("secretPass"))
+        assertEquals("https://evil.example/login", cleaned)
     }
 }

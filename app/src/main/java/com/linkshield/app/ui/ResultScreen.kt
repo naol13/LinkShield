@@ -76,6 +76,31 @@ fun ResultScreen(result: ScanResult, onBack: () -> Unit) {
         ) {
             EarthHorizonBanner(riskColor = riskColor)
 
+            if (result.isTelegramThreat) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(LinkShieldColors.RiskHigh.copy(alpha = 0.16f))
+                        .border(1.dp, LinkShieldColors.RiskHigh.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                        .padding(14.dp)
+                ) {
+                    Text(
+                        "Telegram Account Hijack Warning",
+                        color = Color(0xFFFECACA),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Never enter your phone number, 5-digit Telegram login code, or 2FA password through any link, and never scan an untrusted login QR.",
+                        color = Color(0xFFFEE2E2),
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp
+                    )
+                }
+            }
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -134,7 +159,7 @@ fun ResultScreen(result: ScanResult, onBack: () -> Unit) {
 
             if (result.detectedIndicators.isEmpty()) {
                 Text(
-                    "None of the seven configured suspicious indicators were detected. A Low result is never a guarantee that a website is safe.",
+                    "None of the ten configured suspicious or Telegram hijack indicators were detected. A Low result is never a guarantee that a website is safe.",
                     color = Color(0xFFDCFCE7),
                     fontSize = 12.sp,
                     modifier = Modifier

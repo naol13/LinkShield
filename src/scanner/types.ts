@@ -7,7 +7,19 @@ export type RuleId =
   | 'suspicious_keyword'
   | 'url_shortener'
   | 'excessive_subdomains'
-  | 'http_scheme';
+  | 'http_scheme'
+  | 'telegram_lookalike'
+  | 'telegram_login_qr'
+  | 'telegram_hijack_lure';
+
+export type ScamCategory =
+  | 'telegram_hijack'
+  | 'bank_impersonation'
+  | 'fake_prize'
+  | 'otp_scam'
+  | 'job_fraud'
+  | 'malware'
+  | 'other';
 
 export interface RuleDefinition {
   id: RuleId;
@@ -16,6 +28,7 @@ export interface RuleDefinition {
   summary: string;
   explanation: string;
   detectionBehavior: string;
+  group: 'core' | 'telegram';
 }
 
 export interface DetectedIndicator {
@@ -30,9 +43,10 @@ export interface ScanResult {
   url: string;
   normalizedUrl: string;
   hostname: string;
-  scheme: 'http' | 'https';
+  scheme: 'http' | 'https' | 'tg';
   riskScore: number;
   riskLevel: RiskLevel;
+  isTelegramThreat: boolean;
   classificationMeaning: string;
   recommendation: string;
   disclaimer: string;
@@ -44,10 +58,32 @@ export interface ScanHistoryRecord extends ScanResult {
   id: number;
 }
 
+export interface ThreatIntelResult {
+  status: 'loading' | 'flagged' | 'clean' | 'unconfigured' | 'offline' | 'unsupported_scheme' | 'rate_limited' | 'error';
+  provider: string;
+  matches: { threatType: string; platformType?: string }[];
+  message: string;
+  checkedAt?: string;
+}
+
+export interface CommunityReport {
+  id: string;
+  url: string;
+  hostname: string;
+  category: ScamCategory;
+  note: string;
+  riskScore: number;
+  confirmationsCount: number;
+  reporterUid: string;
+  reporterName: string;
+  status: 'active' | 'resolved';
+  createdAtMs: number;
+}
+
 export interface ValidationOutcome {
   valid: boolean;
   error?: string;
-  scheme?: 'http' | 'https';
+  scheme?: 'http' | 'https' | 'tg';
   authority?: string;
   hasUserInfo?: boolean;
   hostname?: string;

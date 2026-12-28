@@ -31,7 +31,7 @@ class ScanDatabaseHelper(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Reserved for future schema migrations.
+        // Schema v1 remains fully compatible with LinkShield v2.0.
     }
 
     fun insertScan(result: ScanResult): Long {

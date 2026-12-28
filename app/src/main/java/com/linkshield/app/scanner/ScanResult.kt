@@ -26,6 +26,7 @@ data class ScanResult(
     val scheme: String,
     val riskScore: Int,
     val riskLevel: RiskLevel,
+    val isTelegramThreat: Boolean = false,
     val classificationMeaning: String,
     val recommendation: String,
     val disclaimer: String,

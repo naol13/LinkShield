@@ -27,8 +27,17 @@ export function isValidIpv6Literal(host: string): boolean {
   }
 }
 
+export function sanitizeUrlForSharing(rawUrl: string): string {
+  const outcome = validateAndParseUrl(rawUrl);
+  if (!outcome.valid || !outcome.normalizedUrl) {
+    return rawUrl.trim().slice(0, MAX_URL_LENGTH);
+  }
+  // Remove placeholder redaction prefix if user-info was present
+  return outcome.normalizedUrl.replace('[redacted-user]@', '');
+}
+
 export function validateAndParseUrl(rawInput: string): ValidationOutcome {
-  const trimmed = rawInput.trim();
+  let trimmed = rawInput.trim();
 
   if (!trimmed) {
     return {
@@ -58,17 +67,48 @@ export function validateAndParseUrl(rawInput: string): ValidationOutcome {
     };
   }
 
+  // Allow bare t.me/... or telegram.me/... links pasted directly from Telegram
+  if (/^(t\.me|telegram\.me|telegram\.dog)\//i.test(trimmed)) {
+    trimmed = `https://${trimmed}`;
+  }
+
+  // Handle Telegram deep links (tg://login?token=..., tg://resolve?domain=..., tg://join?invite=...)
+  if (/^tg:\/\//i.test(trimmed)) {
+    const afterTg = trimmed.slice(5);
+    const qIdx = afterTg.search(/[?#]/);
+    const action = (qIdx === -1 ? afterTg : afterTg.slice(0, qIdx)).toLowerCase().replace(/\/+$/, '');
+    const rest = qIdx === -1 ? '' : afterTg.slice(qIdx);
+    if (!action || !/^[a-z0-9._-]+$/i.test(action)) {
+      return {
+        valid: false,
+        error: 'Malformed Telegram deep link (tg://).',
+      };
+    }
+    return {
+      valid: true,
+      scheme: 'tg',
+      authority: action,
+      hasUserInfo: false,
+      hostname: `tg://${action}`,
+      port: '',
+      pathAndQuery: rest,
+      normalizedUrl: `tg://${action}${rest}`,
+      isIpv4: false,
+      isIpv6: false,
+    };
+  }
+
   const schemeMatch = /^([a-zA-Z][a-zA-Z0-9+.-]*):\/\//.exec(trimmed);
   if (!schemeMatch) {
     if (/^(javascript|data|vbscript|file|ftp|mailto|tel):/i.test(trimmed)) {
       return {
         valid: false,
-        error: 'Only HTTP and HTTPS website links are supported.',
+        error: 'Only HTTP, HTTPS, and Telegram (tg://) links are supported.',
       };
     }
     return {
       valid: false,
-      error: 'Include http:// or https:// at the beginning of the URL.',
+      error: 'Include http://, https://, or tg:// at the beginning of the URL.',
     };
   }
 
@@ -76,7 +116,7 @@ export function validateAndParseUrl(rawInput: string): ValidationOutcome {
   if (scheme !== 'http' && scheme !== 'https') {
     return {
       valid: false,
-      error: `Unsupported scheme "${scheme}". Only HTTP and HTTPS links can be analyzed.`,
+      error: `Unsupported scheme "${scheme}". Only HTTP, HTTPS, and tg:// links can be analyzed.`,
     };
   }
 
@@ -185,7 +225,6 @@ export function validateAndParseUrl(rawInput: string): ValidationOutcome {
       hostname = hostPort.toLowerCase();
     }
 
-    // Remove trailing dot only when normalizing valid FQDN
     const cleanHost = hostname.endsWith('.') ? hostname.slice(0, -1) : hostname;
     if (!cleanHost) {
       return {
@@ -196,11 +235,7 @@ export function validateAndParseUrl(rawInput: string): ValidationOutcome {
 
     isIpv4 = isValidIpv4(cleanHost);
     if (!isIpv4) {
-      if (
-        cleanHost.startsWith('.') ||
-        cleanHost.includes('..') ||
-        cleanHost.length > 253
-      ) {
+      if (cleanHost.startsWith('.') || cleanHost.includes('..') || cleanHost.length > 253) {
         return {
           valid: false,
           error: 'Invalid domain name format.',
@@ -231,16 +266,17 @@ export function validateAndParseUrl(rawInput: string): ValidationOutcome {
     hostname = cleanHost;
   }
 
-  // Verify using standard URL parser as an extra structural safety gate
   try {
-    const portSuffix = port && !((scheme === 'http' && port === '80') || (scheme === 'https' && port === '443'))
-      ? `:${port}`
-      : '';
+    const portSuffix =
+      port && !((scheme === 'http' && port === '80') || (scheme === 'https' && port === '443'))
+        ? `:${port}`
+        : '';
     const userInfoPrefix = hasUserInfo ? 'user-info@' : '';
     const candidate = `${scheme}://${userInfoPrefix}${hostname}${portSuffix}${remainder || '/'}`;
     const parsed = new URL(candidate);
     const normalizedPort =
-      parsed.port && !((scheme === 'http' && parsed.port === '80') || (scheme === 'https' && parsed.port === '443'))
+      parsed.port &&
+      !((scheme === 'http' && parsed.port === '80') || (scheme === 'https' && parsed.port === '443'))
         ? `:${parsed.port}`
         : '';
 

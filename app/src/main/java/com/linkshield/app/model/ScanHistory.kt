@@ -16,14 +16,27 @@ data class ScanHistory(
 ) {
     fun toScanResult(): ScanResult {
         val classification = RiskCalculator.classify(riskScore)
-        val scheme = if (normalizedUrl.startsWith("http://")) "http" else "https"
-        val hostname = normalizedUrl
-            .substringAfter("://")
-            .substringBefore('/')
-            .substringBefore('?')
-            .substringBefore('#')
-            .substringAfterLast('@')
-            .substringBefore(':')
+        val isTelegramThreat = detectedIndicators.any {
+            it.id == "telegram_login_qr" ||
+                it.id == "telegram_lookalike" ||
+                it.id == "telegram_hijack_lure"
+        }
+        val scheme = when {
+            normalizedUrl.startsWith("tg://", ignoreCase = true) -> "tg"
+            normalizedUrl.startsWith("http://", ignoreCase = true) -> "http"
+            else -> "https"
+        }
+        val hostname = if (scheme == "tg") {
+            "tg://" + normalizedUrl.removePrefix("tg://").substringBefore('?').substringBefore('#')
+        } else {
+            normalizedUrl
+                .substringAfter("://")
+                .substringBefore('/')
+                .substringBefore('?')
+                .substringBefore('#')
+                .substringAfterLast('@')
+                .substringBefore(':')
+        }
 
         return ScanResult(
             url = url,
@@ -32,8 +45,9 @@ data class ScanHistory(
             scheme = scheme,
             riskScore = riskScore,
             riskLevel = riskLevel,
+            isTelegramThreat = isTelegramThreat,
             classificationMeaning = classification.meaning,
-            recommendation = classification.recommendation,
+            recommendation = if (isTelegramThreat) RiskCalculator.TELEGRAM_RECOMMENDATION else classification.recommendation,
             disclaimer = RiskCalculator.DISCLAIMER,
             detectedIndicators = detectedIndicators,
             scanDate = scanDate

@@ -9,7 +9,13 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { RiskLevel, ScanResult } from '../../scanner/types.ts';
+import { Lang, UI_TEXT } from '../../i18n/translations.ts';
+import {
+  CommunityReport,
+  RiskLevel,
+  ScanResult,
+  ThreatIntelResult,
+} from '../../scanner/types.ts';
 import {
   CheckLinksRibbonHeader,
   LinkShieldLogo,
@@ -43,18 +49,22 @@ function PhoneStatusBar({ transparent = true }: { transparent?: boolean }) {
 }
 
 /**
- * Left inspiration phone: Welcome / Offline Link Shield hero card
- * mirroring the sweeping emerald-to-electric-blue light highway wave.
+ * Left inspiration phone: Welcome / Hybrid Link Shield hero card
  */
-export function WelcomePhone({ onGetStarted }: { onGetStarted: () => void }) {
+export function WelcomePhone({
+  lang,
+  onGetStarted,
+}: {
+  lang: Lang;
+  onGetStarted: () => void;
+}) {
   return (
-    <div className="inspo-phone-shell-inactive relative mx-auto h-[600px] w-full max-w-[300px] overflow-hidden rounded-[38px] bg-[#020A16]">
+    <div className="inspo-phone-shell-inactive relative mx-auto h-[610px] w-full max-w-[300px] overflow-hidden rounded-[38px] bg-[#020A16]">
       <div className="inspo-welcome-bg relative flex h-full flex-col">
         <PhoneStatusBar />
         <WelcomeAuroraArt />
 
         <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 text-center">
-          {/* Subtle glowing shield backdrop + central mark */}
           <div className="relative flex h-24 w-24 items-center justify-center">
             <div
               className="absolute inset-0 rounded-full bg-[#22D3C5]/20 blur-xl"
@@ -65,15 +75,18 @@ export function WelcomePhone({ onGetStarted }: { onGetStarted: () => void }) {
             </div>
           </div>
 
-          <h2 className="mt-7 font-display text-[23px] font-bold leading-[1.2] tracking-tight text-white">
-            LinkShield Phishing Attack Shield
+          <h2 className="mt-7 font-display text-[22px] font-bold leading-[1.2] tracking-tight text-white">
+            {lang === 'am'
+              ? 'ሊንክሺልድ የማጭበርበር እና የቴሌግራም መከላከያ'
+              : 'LinkShield Phishing & Telegram Shield'}
           </h2>
-          <p className="mt-3 max-w-[230px] text-[12px] leading-relaxed text-[#C9E5EC]">
-            Inspect unfamiliar links offline before opening them—private heuristic protection with zero accounts.
+          <p className="mt-3 max-w-[230px] text-[11.5px] leading-relaxed text-[#C9E5EC]">
+            {lang === 'am'
+              ? 'ሊንኮችን እና የQR ኮዶችን ከመክፈትዎ በፊት ይመርምሩ። 10 የአካባቢ እና የቴሌግራም ጠለፋ መከላከያ ህጎች።'
+              : 'Inspect links, forwarded Telegram messages, and QR codes before they open—with hybrid threat intelligence.'}
           </p>
         </div>
 
-        {/* Crisp white circular arrow CTA echoing the left inspiration screen */}
         <div className="relative z-10 flex flex-col items-center pb-9">
           <button
             type="button"
@@ -91,29 +104,30 @@ export function WelcomePhone({ onGetStarted }: { onGetStarted: () => void }) {
 
 const RISK_STYLE: Record<
   RiskLevel,
-  { color: string; bg: string; label: string; Icon: typeof ShieldCheck }
+  { color: string; bg: string; label: Record<Lang, string>; Icon: typeof ShieldCheck }
 > = {
   Low: {
     color: '#22C55E',
     bg: 'rgba(34, 197, 94, 0.16)',
-    label: 'Low Risk',
+    label: { en: 'Low Risk', am: 'ዝቅተኛ ስጋት' },
     Icon: ShieldCheck,
   },
   Medium: {
     color: '#F59E0B',
     bg: 'rgba(245, 158, 11, 0.18)',
-    label: 'Warning · Medium Risk',
+    label: { en: 'Warning · Medium', am: 'ማስጠንቀቂያ · መካከለኛ' },
     Icon: AlertTriangle,
   },
   High: {
     color: '#EF4444',
     bg: 'rgba(239, 68, 68, 0.18)',
-    label: 'Warning · High Risk',
+    label: { en: 'Warning · High Risk', am: 'ማስጠንቀቂያ · ከፍተኛ' },
     Icon: ShieldAlert,
   },
 };
 
 interface CheckLinksPhoneProps {
+  lang: Lang;
   urlInput: string;
   onUrlInputChange: (val: string) => void;
   validationError: string | null;
@@ -122,14 +136,15 @@ interface CheckLinksPhoneProps {
   onScan: () => void;
   onFocusHome: () => void;
   activeResult: ScanResult | null;
+  threatIntel: ThreatIntelResult | null;
+  communityMatches: CommunityReport[];
 }
 
 /**
- * Right inspiration phone: "Check Links" with silky emerald-cyan aurora ribbons,
- * central glowing shield orb, frosted input field, dramatic Earth-from-space card,
- * and clean indicator bullet list.
+ * Right inspiration phone: "Check Links" synced with v2.0 Telegram & Threat Intel results.
  */
 export function CheckLinksPhone({
+  lang,
   urlInput,
   onUrlInputChange,
   validationError,
@@ -138,14 +153,16 @@ export function CheckLinksPhone({
   onScan,
   onFocusHome,
   activeResult,
+  threatIntel,
+  communityMatches,
 }: CheckLinksPhoneProps) {
+  const t = UI_TEXT[lang];
   const riskMeta = activeResult ? RISK_STYLE[activeResult.riskLevel] : null;
   const RiskIcon = riskMeta ? riskMeta.Icon : ShieldCheck;
 
   return (
-    <div className="inspo-phone-shell-inactive relative mx-auto h-[600px] w-full max-w-[300px] overflow-hidden rounded-[38px] bg-[#020A16]">
+    <div className="inspo-phone-shell-inactive relative mx-auto h-[610px] w-full max-w-[300px] overflow-hidden rounded-[38px] bg-[#020A16]">
       <div className="relative flex h-full flex-col bg-gradient-to-b from-[#043D3A] via-[#04192A] to-[#020C19]">
-        {/* Top silky emerald/cyan aurora ribbon header */}
         <div className="relative overflow-hidden pb-2">
           <CheckLinksRibbonHeader />
           <PhoneStatusBar />
@@ -159,11 +176,10 @@ export function CheckLinksPhone({
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
-            <span className="font-display text-sm font-semibold text-white">Check Links</span>
+            <span className="font-display text-sm font-semibold text-white">{t.checkLinks}</span>
             <div className="w-8" aria-hidden="true" />
           </div>
 
-          {/* Centered glowing circular glass shield orb */}
           <div className="relative z-10 mt-3 flex justify-center">
             <div className="relative flex h-14 w-14 items-center justify-center rounded-full border border-[#99F6E4]/45 bg-[#0A4A4F]/60 shadow-[0_0_28px_rgba(45,212,191,0.55),inset_0_1px_0_rgba(255,255,255,0.45)] backdrop-blur-md">
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-b from-[#2DD4BF] to-[#0D9488] text-white shadow-inner">
@@ -173,13 +189,12 @@ export function CheckLinksPhone({
           </div>
         </div>
 
-        {/* Scrollable body */}
         <div className="custom-scroll relative z-10 flex-1 overflow-y-auto px-4 pb-5 pt-2">
           <label
             htmlFor="triptych-url-input"
             className="block font-display text-[13px] font-semibold text-white"
           >
-            Scan Link Here
+            {lang === 'am' ? 'ሊንክ እዚህ ይመርምሩ' : 'Scan Link Here'}
           </label>
 
           <div className="relative mt-2 flex items-center gap-1.5">
@@ -196,7 +211,7 @@ export function CheckLinksPhone({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') onScan();
                 }}
-                placeholder="https://example.com"
+                placeholder="https:// or tg://login"
                 autoComplete="off"
                 spellCheck={false}
                 className="h-9 w-full rounded-xl border border-white/15 bg-white/10 pl-8 pr-7 font-mono text-[11px] text-white placeholder-[#9AC0CB] backdrop-blur-sm focus:border-[#22D3C5] focus:outline-none"
@@ -231,11 +246,10 @@ export function CheckLinksPhone({
             <p className="mt-1.5 text-[10px] leading-snug text-[#99F6E4]">{sharedNotice}</p>
           )}
 
-          {/* Link Scan Result card echoing the right inspiration screen */}
           <div className="mt-3.5">
             <div className="mb-2 flex items-center justify-between">
               <span className="font-display text-[13px] font-semibold text-white">
-                Link Scan Result
+                {t.scanResults}
               </span>
               {activeResult && (
                 <span className="font-mono text-[11px] font-semibold text-[#67E8F9] tabular-nums">
@@ -262,15 +276,43 @@ export function CheckLinksPhone({
                     className="text-xs font-bold"
                     style={{ color: riskMeta ? riskMeta.color : '#F2FBFC' }}
                   >
-                    {riskMeta ? riskMeta.label : 'Ready to Inspect'}
+                    {riskMeta ? riskMeta.label[lang] : 'Ready to Inspect'}
                   </div>
                   <div className="truncate font-mono text-[10px] text-[#9BC1CE]">
-                    {activeResult ? activeResult.hostname : 'Paste a link and press Scan'}
+                    {activeResult ? activeResult.hostname : 'Paste a URL or tg:// link'}
                   </div>
                 </div>
               </div>
 
-              <ul className="mt-3 space-y-1.5 px-1 text-[10.5px] leading-snug text-[#B8D2DE]">
+              {activeResult?.isTelegramThreat && (
+                <div className="mt-2 rounded-lg border border-[#EF4444]/40 bg-[#EF4444]/15 px-2.5 py-1.5 text-[10px] font-semibold text-[#FECACA]">
+                  Telegram hijack risk detected
+                </div>
+              )}
+
+              {activeResult && (
+                <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-white/8 bg-[#030F1B] px-2.5 py-1.5 text-[9.5px] text-[#9BC1CE]">
+                  <span>
+                    Safe Browsing:{' '}
+                    <strong className="text-white">
+                      {threatIntel?.status === 'flagged'
+                        ? 'Flagged'
+                        : threatIntel?.status === 'clean'
+                          ? 'Clean'
+                          : threatIntel?.status === 'unconfigured'
+                            ? 'Unconfigured'
+                            : threatIntel?.status === 'loading'
+                              ? 'Checking...'
+                              : 'Offline'}
+                    </strong>
+                  </span>
+                  <span className="tabular-nums">
+                    Feed: <strong className="text-white">{communityMatches.length}</strong>
+                  </span>
+                </div>
+              )}
+
+              <ul className="mt-2.5 space-y-1.5 px-1 text-[10.5px] leading-snug text-[#B8D2DE]">
                 {activeResult ? (
                   activeResult.detectedIndicators.length > 0 ? (
                     activeResult.detectedIndicators.slice(0, 4).map((ind) => (
@@ -300,15 +342,15 @@ export function CheckLinksPhone({
                   <>
                     <li className="flex items-start gap-2">
                       <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[#22D3C5]" />
-                      <span>Checks 7 local heuristic phishing rules</span>
+                      <span>7 SRS rules + 3 Telegram hijack rules</span>
                     </li>
                     <li className="flex items-start gap-2">
                       <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[#22D3C5]" />
-                      <span>Never auto-opens submitted addresses</span>
+                      <span>Optional Google Safe Browsing proxy</span>
                     </li>
                     <li className="flex items-start gap-2">
                       <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[#22D3C5]" />
-                      <span>100% offline — zero data leaves device</span>
+                      <span>Never auto-opens submitted links</span>
                     </li>
                   </>
                 )}
@@ -319,7 +361,7 @@ export function CheckLinksPhone({
                 onClick={onScan}
                 className="mt-3.5 h-10 w-full rounded-xl border border-[#8CE7F5]/25 bg-gradient-to-r from-[#134E5E]/90 to-[#0E7490]/90 text-xs font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] transition-all hover:brightness-110 active:scale-[0.98]"
               >
-                {urlInput.trim() ? 'Scan Link Now' : 'Check Link'}
+                {t.scanLinkBtn}
               </button>
             </div>
           </div>

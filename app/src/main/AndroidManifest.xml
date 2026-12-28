@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- LinkShield MVP operates fully offline and intentionally requests NO permissions. -->
+    <!-- Optional: used only when THREAT_INTEL_PROXY_URL is configured for Safe Browsing proxy checks. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Optional: uncomment when enabling CameraX + ML Kit live QR scanning. -->
+    <!-- <uses-permission android:name="android.permission.CAMERA" /> -->
 
     <application
         android:allowBackup="false"
@@ -16,7 +20,6 @@
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
 
-            <!-- Standard launcher entry -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -27,6 +30,29 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- Opt-in tapped-link interceptor: inspects links before handing off to a browser. -->
+        <activity
+            android:name=".InterceptActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.LinkShield">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="tg" />
+                <data android:scheme="https" android:host="t.me" />
+                <data android:scheme="https" android:host="telegram.me" />
             </intent-filter>
         </activity>
     </application>

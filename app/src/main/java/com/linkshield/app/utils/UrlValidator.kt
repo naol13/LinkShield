@@ -12,6 +12,8 @@ object UrlValidator {
     )
     private val schemeRegex = Regex("""^([a-zA-Z][a-zA-Z0-9+.-]*)://""")
     private val labelRegex = Regex("""^[a-z0-9-]+$""", RegexOption.IGNORE_CASE)
+    private val bareTelegramRegex = Regex("""^(t\.me|telegram\.me|telegram\.dog)/""", RegexOption.IGNORE_CASE)
+    private val tgActionRegex = Regex("""^[a-z0-9._-]+$""", RegexOption.IGNORE_CASE)
 
     sealed class ValidationResult {
         data class Valid(
@@ -28,8 +30,17 @@ object UrlValidator {
         data class Invalid(val message: String) : ValidationResult()
     }
 
+    fun sanitizeUrlForSharing(rawUrl: String): String {
+        val result = validate(rawUrl)
+        return if (result is ValidationResult.Valid) {
+            result.normalizedUrl.replace("[redacted-user]@", "")
+        } else {
+            rawUrl.trim().take(MAX_URL_LENGTH)
+        }
+    }
+
     fun validate(rawInput: String): ValidationResult {
-        val trimmed = rawInput.trim()
+        var trimmed = rawInput.trim()
 
         if (trimmed.isEmpty()) {
             return ValidationResult.Invalid("Please enter or paste a website link to scan.")
@@ -48,21 +59,49 @@ object UrlValidator {
             )
         }
 
+        // Normalize bare t.me/... or telegram.me/... pasted from Telegram chats.
+        if (bareTelegramRegex.containsMatchIn(trimmed)) {
+            trimmed = "https://$trimmed"
+        }
+
+        // Handle Telegram deep links (tg://login?token=..., tg://resolve?domain=...).
+        if (trimmed.startsWith("tg://", ignoreCase = true)) {
+            val afterTg = trimmed.substring(5)
+            val qIdx = afterTg.indexOfAny(charArrayOf('?', '#'))
+            val action = (if (qIdx == -1) afterTg else afterTg.substring(0, qIdx))
+                .lowercase(Locale.ROOT)
+                .trimEnd('/')
+            val rest = if (qIdx == -1) "" else afterTg.substring(qIdx)
+            if (action.isEmpty() || !tgActionRegex.matches(action)) {
+                return ValidationResult.Invalid("Malformed Telegram deep link (tg://).")
+            }
+            return ValidationResult.Valid(
+                scheme = "tg",
+                hostname = "tg://$action",
+                hasUserInfo = false,
+                port = null,
+                pathAndQuery = rest,
+                normalizedUrl = "tg://$action$rest",
+                isIpv4 = false,
+                isIpv6 = false
+            )
+        }
+
         val schemeMatch = schemeRegex.find(trimmed)
             ?: return ValidationResult.Invalid(
                 if (Regex("""^(javascript|data|vbscript|file|ftp|mailto|tel):""", RegexOption.IGNORE_CASE)
                         .containsMatchIn(trimmed)
                 ) {
-                    "Only HTTP and HTTPS website links are supported."
+                    "Only HTTP, HTTPS, and Telegram (tg://) links are supported."
                 } else {
-                    "Include http:// or https:// at the beginning of the URL."
+                    "Include http://, https://, or tg:// at the beginning of the URL."
                 }
             )
 
         val scheme = schemeMatch.groupValues[1].lowercase(Locale.ROOT)
         if (scheme != "http" && scheme != "https") {
             return ValidationResult.Invalid(
-                "Unsupported scheme \"$scheme\". Only HTTP and HTTPS links can be analyzed."
+                "Unsupported scheme \"$scheme\". Only HTTP, HTTPS, and tg:// links can be analyzed."
             )
         }
 

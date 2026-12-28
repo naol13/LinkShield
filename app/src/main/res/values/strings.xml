@@ -1,3 +1,12 @@
 <resources>
     <string name="app_name">LinkShield</string>
+    <string name="telegram_alert_title">Telegram Account Hijack Warning</string>
+    <string name="telegram_alert_body">Never enter your phone number, 5-digit Telegram login code, or 2FA password through any link, and never scan an untrusted login QR.</string>
+    <string name="action_open_safely">Open in Browser</string>
+    <string name="action_stay_safe">Cancel &amp; Stay Safe</string>
+    <string name="recovery_title">Clicked a Telegram Scam Link?</string>
+    <string name="recovery_step_1">1. Open Telegram → Settings → Devices and terminate unknown sessions.</string>
+    <string name="recovery_step_2">2. Turn on Two-Step Verification (2FA) under Privacy &amp; Security.</string>
+    <string name="recovery_step_3">3. Never share your 5-digit login code with anyone.</string>
+    <string name="recovery_step_4">4. Warn your group admins and contacts quickly.</string>
 </resources>

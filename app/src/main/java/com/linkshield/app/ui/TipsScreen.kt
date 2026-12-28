@@ -38,6 +38,18 @@ private data class SecurityTip(
 
 private val offlineTips = listOf(
     SecurityTip(
+        "telegram_hijack",
+        "Telegram Safety",
+        "Stopping Telegram Account Takeovers",
+        "Fake voting contests, free Premium/Stars gifts, and tg://login QR codes let hackers control your account.",
+        listOf(
+            "1. Open Telegram -> Settings -> Devices and terminate every unknown session immediately.",
+            "2. Turn on Two-Step Verification (Settings -> Privacy & Security -> Two-Step Verification).",
+            "3. Never share your 5-digit Telegram login code with anyone.",
+            "4. Warn group admins and contacts right away if a link was tapped."
+        )
+    ),
+    SecurityTip(
         "phishing",
         "Awareness",
         "Recognizing Phishing Messages",

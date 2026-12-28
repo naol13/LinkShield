@@ -1,13 +1,14 @@
 import { analyzeUrl } from '../scanner/urlAnalyzer.ts';
-import { extractCandidateUrl } from '../scanner/urlExtractor.ts';
+import { extractAllCandidateUrls, extractCandidateUrl } from '../scanner/urlExtractor.ts';
+import { sanitizeUrlForSharing } from '../scanner/urlValidator.ts';
 import { RiskLevel, RuleId } from '../scanner/types.ts';
 
 export interface SrsTestCase {
   id: string;
-  category: 'Functional' | 'Security' | 'Invalid Input';
+  category: 'Functional' | 'Security' | 'Telegram' | 'Invalid Input';
   scenario: string;
   input: string;
-  kind: 'analyze' | 'extract';
+  kind: 'analyze' | 'extract' | 'extract_all' | 'sanitize';
   expectedValid?: boolean;
   expectedScore?: number;
   expectedLevel?: RiskLevel;
@@ -16,6 +17,8 @@ export interface SrsTestCase {
   expectedNoSecret?: string;
   expectedNormalized?: string;
   expectedExtract?: string | null;
+  expectedCount?: number;
+  expectedTelegramThreat?: boolean;
 }
 
 export interface TestCaseResult {
@@ -254,6 +257,82 @@ export const SRS_TEST_CASES: SrsTestCase[] = [
     expectedValid: true,
     expectedNormalized: 'https://example.com/home',
   },
+  // ---- v2.0 Telegram Hijack & Multi-Link Tests ----
+  {
+    id: 'TG-001',
+    category: 'Telegram',
+    scenario: 'Flag tg://login QR session-hijack deep link as High',
+    input: 'tg://login?token=AQIDBAUGBwg',
+    kind: 'analyze',
+    expectedValid: true,
+    expectedIndicator: 'telegram_login_qr',
+    expectedScore: 50,
+    expectedLevel: 'High',
+    expectedTelegramThreat: true,
+  },
+  {
+    id: 'TG-002',
+    category: 'Telegram',
+    scenario: 'Detect Telegram lookalike domain (te1egram)',
+    input: 'https://te1egram-verify.example/login',
+    kind: 'analyze',
+    expectedValid: true,
+    expectedIndicator: 'telegram_lookalike',
+    expectedScore: 35,
+    expectedLevel: 'Medium',
+    expectedTelegramThreat: true,
+  },
+  {
+    id: 'TG-003',
+    category: 'Telegram',
+    scenario: 'Flag official t.me link carrying vote/gift hijack lure',
+    input: 'https://t.me/free_premium_gift_bot?startapp=vote',
+    kind: 'analyze',
+    expectedValid: true,
+    expectedIndicator: 'telegram_hijack_lure',
+    expectedScore: 25,
+    expectedLevel: 'Medium',
+    expectedTelegramThreat: true,
+  },
+  {
+    id: 'TG-004',
+    category: 'Telegram',
+    scenario: 'Avoid false positive on clean official telegram.org',
+    input: 'https://telegram.org/faq',
+    kind: 'analyze',
+    expectedValid: true,
+    expectedScore: 0,
+    expectedLevel: 'Low',
+    expectedTelegramThreat: false,
+  },
+  {
+    id: 'TG-005',
+    category: 'Telegram',
+    scenario: 'Normalize bare t.me/ link pasted from Telegram chat',
+    input: 't.me/free_gift_bot?startapp=vote',
+    kind: 'analyze',
+    expectedValid: true,
+    expectedHost: 't.me',
+    expectedIndicator: 'telegram_hijack_lure',
+    expectedTelegramThreat: true,
+  },
+  {
+    id: 'ML-001',
+    category: 'Telegram',
+    scenario: 'Extract multiple links from Telegram group message',
+    input: 'Read https://telegram.org/faq then vote at t.me/contest_bot?startapp=vote or tg://login?token=xyz',
+    kind: 'extract_all',
+    expectedCount: 3,
+  },
+  {
+    id: 'SEC-008',
+    category: 'Security',
+    scenario: 'Strip embedded credentials before sharing to community feed',
+    input: 'https://user:myTopSecret@evil.example/login',
+    kind: 'sanitize',
+    expectedNoSecret: 'myTopSecret',
+    expectedNormalized: 'https://evil.example/login',
+  },
 ];
 
 export function runAllSrsTests(): TestCaseResult[] {
@@ -265,6 +344,28 @@ export function runAllSrsTests(): TestCaseResult[] {
         test,
         passed,
         actualSummary: extracted ? `Extracted: ${extracted}` : 'No URL found (null)',
+      };
+    }
+
+    if (test.kind === 'extract_all') {
+      const list = extractAllCandidateUrls(test.input);
+      const passed = list.length === test.expectedCount;
+      return {
+        test,
+        passed,
+        actualSummary: `Found ${list.length} link${list.length === 1 ? '' : 's'}: ${list.join(', ')}`,
+      };
+    }
+
+    if (test.kind === 'sanitize') {
+      const cleaned = sanitizeUrlForSharing(test.input);
+      const checks: boolean[] = [];
+      if (test.expectedNoSecret) checks.push(!cleaned.includes(test.expectedNoSecret));
+      if (test.expectedNormalized) checks.push(cleaned === test.expectedNormalized);
+      return {
+        test,
+        passed: checks.every(Boolean),
+        actualSummary: `Sanitized: ${cleaned}`,
       };
     }
 
@@ -297,6 +398,10 @@ export function runAllSrsTests(): TestCaseResult[] {
     if (test.expectedNormalized) {
       checks.push(res.result.normalizedUrl === test.expectedNormalized);
       notes.push(res.result.normalizedUrl);
+    }
+    if (test.expectedTelegramThreat !== undefined) {
+      checks.push(res.result.isTelegramThreat === test.expectedTelegramThreat);
+      if (res.result.isTelegramThreat) notes.push('Telegram alert');
     }
 
     return {

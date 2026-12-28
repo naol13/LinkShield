@@ -8,7 +8,7 @@ interface VerificationRunnerProps {
 
 type CategoryFilter = 'All' | SrsTestCase['category'];
 
-const FILTERS: CategoryFilter[] = ['All', 'Invalid Input', 'Security', 'Functional'];
+const FILTERS: CategoryFilter[] = ['All', 'Telegram', 'Security', 'Invalid Input', 'Functional'];
 
 export function VerificationRunner({ onLoadIntoPhone }: VerificationRunnerProps) {
   const [filter, setFilter] = useState<CategoryFilter>('All');
@@ -32,12 +32,12 @@ export function VerificationRunner({ onLoadIntoPhone }: VerificationRunnerProps)
       <div className="mx-auto max-w-6xl px-6">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <div className="max-w-2xl">
-            <p className="text-xs font-medium text-[#5EEAD4]">SRS Automated Verification</p>
+            <p className="text-xs font-medium text-[#5EEAD4]">Automated Verification Suite</p>
             <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-white">
-              Link Validation &amp; Security Test Suite
+              Core SRS, Security &amp; Telegram Test Suite
             </h2>
             <p className="mt-2.5 text-[15px] leading-relaxed text-[#9AB5C6]">
-              Executes every SRS functional, malformed-link, and security test case live against the offline URL engine—including backslash authority spoofing, multiple <span className="font-mono text-[#D5F3F5]">@</span> hosts, SQL strings, and IPv6 validation.
+              Executes every URL validation, Telegram hijack, multi-link extraction, and credential-redaction check live against the analyzer engine.
             </p>
           </div>
 
@@ -51,7 +51,6 @@ export function VerificationRunner({ onLoadIntoPhone }: VerificationRunnerProps)
           </button>
         </div>
 
-        {/* Summary & Filters */}
         <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-4 text-sm tabular-nums">
             <span className="font-semibold text-[#22C55E]">{passedCount} Passed</span>
@@ -84,7 +83,6 @@ export function VerificationRunner({ onLoadIntoPhone }: VerificationRunnerProps)
           </div>
         </div>
 
-        {/* Results Table */}
         <div className="mt-4 overflow-x-auto rounded-2xl border border-[#8AB8C9]/15 bg-[#071524]">
           <table className="w-full min-w-[760px] border-collapse text-left">
             <thead>

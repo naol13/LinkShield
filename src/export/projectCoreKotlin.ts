@@ -5,7 +5,7 @@ export const CORE_KOTLIN_FILES: ProjectFile[] = [
     path: 'app/src/main/java/com/linkshield/app/scanner/ScanResult.kt',
     group: 'Scanner Engine',
     language: 'kotlin',
-    description: 'Data classes representing risk classification, indicators, and scan findings.',
+    description: 'Data classes representing risk classification, indicators, Telegram threat flag, and scan findings.',
     content: `package com.linkshield.app.scanner
 
 enum class RiskLevel(val label: String) {
@@ -34,6 +34,7 @@ data class ScanResult(
     val scheme: String,
     val riskScore: Int,
     val riskLevel: RiskLevel,
+    val isTelegramThreat: Boolean = false,
     val classificationMeaning: String,
     val recommendation: String,
     val disclaimer: String,
@@ -46,7 +47,7 @@ data class ScanResult(
     path: 'app/src/main/java/com/linkshield/app/utils/UrlValidator.kt',
     group: 'Scanner Engine',
     language: 'kotlin',
-    description: 'Validates and normalizes HTTP/HTTPS URLs safely without crashing on malformed input.',
+    description: 'Validates HTTP, HTTPS, tg://, and bare t.me/ URLs safely and strips credentials for sharing.',
     content: `package com.linkshield.app.utils
 
 import java.net.URI
@@ -61,6 +62,8 @@ object UrlValidator {
     )
     private val schemeRegex = Regex("""^([a-zA-Z][a-zA-Z0-9+.-]*)://""")
     private val labelRegex = Regex("""^[a-z0-9-]+$""", RegexOption.IGNORE_CASE)
+    private val bareTelegramRegex = Regex("""^(t\\.me|telegram\\.me|telegram\\.dog)/""", RegexOption.IGNORE_CASE)
+    private val tgActionRegex = Regex("""^[a-z0-9._-]+$""", RegexOption.IGNORE_CASE)
 
     sealed class ValidationResult {
         data class Valid(
@@ -77,8 +80,17 @@ object UrlValidator {
         data class Invalid(val message: String) : ValidationResult()
     }
 
+    fun sanitizeUrlForSharing(rawUrl: String): String {
+        val result = validate(rawUrl)
+        return if (result is ValidationResult.Valid) {
+            result.normalizedUrl.replace("[redacted-user]@", "")
+        } else {
+            rawUrl.trim().take(MAX_URL_LENGTH)
+        }
+    }
+
     fun validate(rawInput: String): ValidationResult {
-        val trimmed = rawInput.trim()
+        var trimmed = rawInput.trim()
 
         if (trimmed.isEmpty()) {
             return ValidationResult.Invalid("Please enter or paste a website link to scan.")
@@ -97,21 +109,49 @@ object UrlValidator {
             )
         }
 
+        // Normalize bare t.me/... or telegram.me/... pasted from Telegram chats.
+        if (bareTelegramRegex.containsMatchIn(trimmed)) {
+            trimmed = "https://$trimmed"
+        }
+
+        // Handle Telegram deep links (tg://login?token=..., tg://resolve?domain=...).
+        if (trimmed.startsWith("tg://", ignoreCase = true)) {
+            val afterTg = trimmed.substring(5)
+            val qIdx = afterTg.indexOfAny(charArrayOf('?', '#'))
+            val action = (if (qIdx == -1) afterTg else afterTg.substring(0, qIdx))
+                .lowercase(Locale.ROOT)
+                .trimEnd('/')
+            val rest = if (qIdx == -1) "" else afterTg.substring(qIdx)
+            if (action.isEmpty() || !tgActionRegex.matches(action)) {
+                return ValidationResult.Invalid("Malformed Telegram deep link (tg://).")
+            }
+            return ValidationResult.Valid(
+                scheme = "tg",
+                hostname = "tg://$action",
+                hasUserInfo = false,
+                port = null,
+                pathAndQuery = rest,
+                normalizedUrl = "tg://$action$rest",
+                isIpv4 = false,
+                isIpv6 = false
+            )
+        }
+
         val schemeMatch = schemeRegex.find(trimmed)
             ?: return ValidationResult.Invalid(
                 if (Regex("""^(javascript|data|vbscript|file|ftp|mailto|tel):""", RegexOption.IGNORE_CASE)
                         .containsMatchIn(trimmed)
                 ) {
-                    "Only HTTP and HTTPS website links are supported."
+                    "Only HTTP, HTTPS, and Telegram (tg://) links are supported."
                 } else {
-                    "Include http:// or https:// at the beginning of the URL."
+                    "Include http://, https://, or tg:// at the beginning of the URL."
                 }
             )
 
         val scheme = schemeMatch.groupValues[1].lowercase(Locale.ROOT)
         if (scheme != "http" && scheme != "https") {
             return ValidationResult.Invalid(
-                "Unsupported scheme \\"$scheme\\". Only HTTP and HTTPS links can be analyzed."
+                "Unsupported scheme \\"$scheme\\". Only HTTP, HTTPS, and tg:// links can be analyzed."
             )
         }
 
@@ -266,18 +306,38 @@ object UrlValidator {
     path: 'app/src/main/java/com/linkshield/app/utils/UrlExtractor.kt',
     group: 'Scanner Engine',
     language: 'kotlin',
-    description: 'Extracts a candidate HTTP/HTTPS URL from untrusted shared messaging text.',
+    description: 'Extracts all unique http://, https://, tg://, and bare t.me/ links from shared group messages.',
     content: `package com.linkshield.app.utils
 
+import java.util.Locale
+
 object UrlExtractor {
-    private val urlRegex = Regex("""https?://[^\\s<>"'\`]+""", RegexOption.IGNORE_CASE)
+    private val multiUrlRegex = Regex(
+        """(?:https?://|tg://|(?<![a-z0-9@])(?:t\\.me|telegram\\.me|telegram\\.dog)/)[^\\s<>"'\`]+""",
+        RegexOption.IGNORE_CASE
+    )
+    private val bareTelegramRegex = Regex("""^(t\\.me|telegram\\.me|telegram\\.dog)/""", RegexOption.IGNORE_CASE)
     private val trailingPunctuation = charArrayOf(')', ',', '.', ';', ':', '!', '?', ']', '}', '>')
 
-    fun extractCandidateUrl(sharedText: String?): String? {
-        if (sharedText.isNullOrBlank()) return null
-        val match = urlRegex.find(sharedText)?.value ?: return null
-        return match.trimEnd(*trailingPunctuation).takeIf { it.isNotEmpty() }
+    fun extractAllCandidateUrls(sharedText: String?): List<String> {
+        if (sharedText.isNullOrBlank()) return emptyList()
+        val seen = LinkedHashSet<String>()
+        val results = mutableListOf<String>()
+
+        for (match in multiUrlRegex.findAll(sharedText)) {
+            val cleaned = match.value.trimEnd(*trailingPunctuation)
+            if (cleaned.isEmpty()) continue
+            val normalized = if (bareTelegramRegex.containsMatchIn(cleaned)) "https://$cleaned" else cleaned
+            val key = normalized.lowercase(Locale.ROOT)
+            if (seen.add(key)) {
+                results.add(normalized)
+            }
+        }
+        return results
     }
+
+    fun extractCandidateUrl(sharedText: String?): String? =
+        extractAllCandidateUrls(sharedText).firstOrNull()
 }
 `,
   },
@@ -285,13 +345,16 @@ object UrlExtractor {
     path: 'app/src/main/java/com/linkshield/app/scanner/RiskCalculator.kt',
     group: 'Scanner Engine',
     language: 'kotlin',
-    description: 'Applies SRS risk weights, caps final score to 0..100, and classifies risk.',
+    description: 'Applies SRS and Telegram hijack weights, caps final score to 0..100, and classifies risk.',
     content: `package com.linkshield.app.scanner
 
 import kotlin.math.min
 
 object RiskCalculator {
 
+    const val WEIGHT_TELEGRAM_LOGIN_QR = 50
+    const val WEIGHT_TELEGRAM_LOOKALIKE = 35
+    const val WEIGHT_TELEGRAM_HIJACK_LURE = 25
     const val WEIGHT_IP_HOSTNAME = 35
     const val WEIGHT_AT_AUTHORITY = 30
     const val WEIGHT_PUNYCODE = 20
@@ -303,6 +366,9 @@ object RiskCalculator {
     const val DISCLAIMER =
         "Heuristic assessment only — not a guarantee of safety or proof that a website is malicious."
 
+    const val TELEGRAM_RECOMMENDATION =
+        "Never enter your Telegram phone number, 5-digit login code, or 2FA password through any link. If already clicked, open Telegram Settings -> Devices and terminate unknown sessions immediately."
+
     data class Classification(
         val level: RiskLevel,
         val meaning: String,
@@ -310,7 +376,6 @@ object RiskCalculator {
     )
 
     fun calculateScore(indicators: List<DetectedIndicator>): Int {
-        // Count each indicator rule ID at most once.
         val uniqueWeightSum = indicators
             .distinctBy { it.id }
             .sumOf { it.weight }
@@ -320,8 +385,8 @@ object RiskCalculator {
     fun classify(score: Int): Classification = when {
         score >= 50 -> Classification(
             level = RiskLevel.HIGH,
-            meaning = "Multiple or higher-weight indicators were detected.",
-            recommendation = "Do not enter passwords, OTP codes, or banking details through this link. Verify the sender through an official app or website typed manually."
+            meaning = "Multiple or higher-weight threat indicators were detected.",
+            recommendation = "Do not enter passwords, Telegram login codes, OTP codes, or banking details through this link. Verify directly in an official app."
         )
         score >= 25 -> Classification(
             level = RiskLevel.MEDIUM,
@@ -341,7 +406,7 @@ object RiskCalculator {
     path: 'app/src/main/java/com/linkshield/app/scanner/UrlAnalyzer.kt',
     group: 'Scanner Engine',
     language: 'kotlin',
-    description: 'Core offline URL heuristic engine implementing all seven SRS detection rules.',
+    description: 'Core offline analyzer implementing 7 SRS rules + 3 Telegram account-hijack rules.',
     content: `package com.linkshield.app.scanner
 
 import com.linkshield.app.utils.UrlValidator
@@ -358,43 +423,42 @@ object UrlAnalyzer {
         data class Invalid(val message: String) : Outcome()
     }
 
+    private val officialTelegramHosts = setOf(
+        "t.me", "telegram.me", "telegram.org", "telegram.dog",
+        "web.telegram.org", "core.telegram.org", "desktop.telegram.org"
+    )
+
+    private val telegramLookalikePatterns = listOf(
+        Regex("te1egram", RegexOption.IGNORE_CASE),
+        Regex("telegrarn", RegexOption.IGNORE_CASE),
+        Regex("telegrm", RegexOption.IGNORE_CASE),
+        Regex("telegran", RegexOption.IGNORE_CASE),
+        Regex("telgram", RegexOption.IGNORE_CASE),
+        Regex("t-me\\\\.", RegexOption.IGNORE_CASE),
+        Regex("t\\\\.me-", RegexOption.IGNORE_CASE),
+        Regex("telegram[-_.]?(login|verify|auth|secure|web|premium|stars|vote|gift|bot|support|update|app|code|2fa)", RegexOption.IGNORE_CASE),
+        Regex("\\\\btg[-_](login|verify|auth|vote|gift|premium|stars|support|web|app|code)", RegexOption.IGNORE_CASE),
+        Regex("telegram", RegexOption.IGNORE_CASE)
+    )
+
+    private val telegramHijackLures = listOf(
+        "startapp=", "tgwebapp", "vote", "free-premium", "premium-gift",
+        "telegram-stars", "stars", "airdrop", "giveaway", "claim",
+        "verify", "login", "2fa", "session", "otp", "bonus", "reward",
+        "wallet", "contest", "win", "gift"
+    )
+
     private val suspiciousKeywords = listOf(
-        "verify-account",
-        "free-prize",
-        "claim-reward",
-        "update-password",
-        "account-confirmation",
-        "confirm-account",
-        "reset-password",
-        "suspended-account",
-        "urgent-action",
-        "bank-login",
-        "claim-bonus",
-        "otp-verify",
-        "wallet-verify",
-        "security-alert",
-        "free-gift",
-        "win-prize"
+        "verify-account", "free-prize", "claim-reward", "update-password",
+        "account-confirmation", "confirm-account", "reset-password",
+        "suspended-account", "urgent-action", "bank-login", "claim-bonus",
+        "otp-verify", "wallet-verify", "security-alert", "free-gift", "win-prize"
     )
 
     private val urlShorteners = listOf(
-        "bit.ly",
-        "tinyurl.com",
-        "t.co",
-        "goo.gl",
-        "ow.ly",
-        "is.gd",
-        "buff.ly",
-        "rebrand.ly",
-        "cutt.ly",
-        "rb.gy",
-        "shorturl.at",
-        "tiny.cc",
-        "bl.ink",
-        "lnkd.in",
-        "s.id",
-        "v.gd",
-        "cli.re"
+        "bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd",
+        "buff.ly", "rebrand.ly", "cutt.ly", "rb.gy", "shorturl.at",
+        "tiny.cc", "bl.ink", "lnkd.in", "s.id", "v.gd", "cli.re"
     )
 
     private val multiPartSuffixes = setOf(
@@ -403,6 +467,9 @@ object UrlAnalyzer {
         "com.au", "co.ke", "co.za", "com.ng"
     )
 
+    private fun isOfficialTelegramHost(hostname: String): Boolean =
+        hostname in officialTelegramHosts || hostname.endsWith(".telegram.org")
+
     fun analyze(rawInput: String): Outcome {
         val parsed = when (val validation = UrlValidator.validate(rawInput)) {
             is UrlValidator.ValidationResult.Invalid -> return Outcome.Invalid(validation.message)
@@ -410,110 +477,174 @@ object UrlAnalyzer {
         }
 
         val indicators = mutableListOf<DetectedIndicator>()
-
-        // 1. IP Address Hostname (35 pts)
-        if (parsed.isIpv4 || parsed.isIpv6) {
-            indicators.add(
-                DetectedIndicator(
-                    id = "ip_hostname",
-                    title = "IP Address Hostname",
-                    weight = RiskCalculator.WEIGHT_IP_HOSTNAME,
-                    matchedDetail = parsed.hostname,
-                    explanation = "The URL uses an IP address instead of a conventional domain name."
-                )
-            )
-        }
-
-        // 2. @ Character in Authority (30 pts)
-        if (parsed.hasUserInfo) {
-            indicators.add(
-                DetectedIndicator(
-                    id = "at_authority",
-                    title = "@ Character in Authority",
-                    weight = RiskCalculator.WEIGHT_AT_AUTHORITY,
-                    matchedDetail = "Actual host: \${parsed.hostname}",
-                    explanation = "The URL contains an @ character that may make the destination difficult to recognize."
-                )
-            )
-        }
-
-        // 3. Punycode Hostname (20 pts)
-        if (!parsed.isIpv4 && !parsed.isIpv6) {
-            val punyLabels = parsed.hostname.split('.').filter { it.startsWith("xn--") }
-            if (punyLabels.isNotEmpty()) {
-                indicators.add(
-                    DetectedIndicator(
-                        id = "punycode_hostname",
-                        title = "Punycode Hostname",
-                        weight = RiskCalculator.WEIGHT_PUNYCODE,
-                        matchedDetail = punyLabels.joinToString(", "),
-                        explanation = "The hostname uses an internationalized domain representation that should be inspected carefully."
-                    )
-                )
-            }
-        }
-
-        // 4. Suspicious Keywords (15 pts, counted once)
         val decodedPath = safeDecode(parsed.pathAndQuery).lowercase(Locale.ROOT)
-        val haystack = "\${parsed.hostname} $decodedPath"
-        val matchedKeywords = suspiciousKeywords.filter { haystack.contains(it) }
-        if (matchedKeywords.isNotEmpty()) {
-            indicators.add(
-                DetectedIndicator(
-                    id = "suspicious_keyword",
-                    title = "Suspicious Keyword Match",
-                    weight = RiskCalculator.WEIGHT_KEYWORD,
-                    matchedDetail = matchedKeywords.take(3).joinToString(", "),
-                    explanation = "The URL contains words sometimes associated with deceptive login or reward messages."
-                )
-            )
-        }
+        var isTelegramThreat = false
 
-        // 5. Known URL Shortener (15 pts)
-        if (!parsed.isIpv4 && !parsed.isIpv6) {
-            val shortener = urlShorteners.firstOrNull { domain ->
-                parsed.hostname == domain || parsed.hostname.endsWith(".$domain")
-            }
-            if (shortener != null) {
+        if (parsed.scheme == "tg") {
+            val action = parsed.hostname.removePrefix("tg://")
+            if (action == "login" || decodedPath.contains("token=")) {
+                isTelegramThreat = true
                 indicators.add(
                     DetectedIndicator(
-                        id = "url_shortener",
-                        title = "Known URL Shortener",
-                        weight = RiskCalculator.WEIGHT_SHORTENER,
-                        matchedDetail = shortener,
-                        explanation = "The shortened address may hide its final destination."
+                        id = "telegram_login_qr",
+                        title = "Telegram Session Login Link / QR",
+                        weight = RiskCalculator.WEIGHT_TELEGRAM_LOGIN_QR,
+                        matchedDetail = "tg://login (grants device session access)",
+                        explanation = "This link tries to sign a new device into a Telegram account. Attackers use it to steal accounts without your password."
+                    )
+                )
+            } else {
+                val matchedLures = telegramHijackLures.filter { decodedPath.contains(it) }
+                if (matchedLures.isNotEmpty()) {
+                    isTelegramThreat = true
+                    indicators.add(
+                        DetectedIndicator(
+                            id = "telegram_hijack_lure",
+                            title = "Telegram Bot / Mini-App Hijack Lure",
+                            weight = RiskCalculator.WEIGHT_TELEGRAM_HIJACK_LURE,
+                            matchedDetail = matchedLures.take(3).joinToString(", "),
+                            explanation = "Attackers spread fake voting contests, free Premium/Stars gifts, and verification bots in Telegram groups to hijack accounts."
+                        )
+                    )
+                }
+            }
+        } else {
+            // Telegram lookalike domain (+35 pts)
+            if (!parsed.isIpv4 && !parsed.isIpv6 && !isOfficialTelegramHost(parsed.hostname)) {
+                if (telegramLookalikePatterns.any { it.containsMatchIn(parsed.hostname) }) {
+                    isTelegramThreat = true
+                    indicators.add(
+                        DetectedIndicator(
+                            id = "telegram_lookalike",
+                            title = "Telegram Lookalike Domain",
+                            weight = RiskCalculator.WEIGHT_TELEGRAM_LOOKALIKE,
+                            matchedDetail = parsed.hostname,
+                            explanation = "This domain imitates Telegram to trick you into entering your phone number, 5-digit login code, or 2FA password."
+                        )
+                    )
+                }
+            }
+
+            // Official Telegram host carrying hijack lure (+25 pts)
+            if (!parsed.isIpv4 && !parsed.isIpv6 && isOfficialTelegramHost(parsed.hostname)) {
+                val matchedLures = telegramHijackLures.filter { decodedPath.contains(it) }
+                if (matchedLures.isNotEmpty()) {
+                    isTelegramThreat = true
+                    indicators.add(
+                        DetectedIndicator(
+                            id = "telegram_hijack_lure",
+                            title = "Telegram Bot / Mini-App Hijack Lure",
+                            weight = RiskCalculator.WEIGHT_TELEGRAM_HIJACK_LURE,
+                            matchedDetail = matchedLures.take(3).joinToString(", "),
+                            explanation = "This Telegram link matches lures used in group hijack campaigns (fake votes, gifts, Stars, or account verification)."
+                        )
+                    )
+                }
+            }
+
+            // 1. IP Address Hostname (35 pts)
+            if (parsed.isIpv4 || parsed.isIpv6) {
+                indicators.add(
+                    DetectedIndicator(
+                        id = "ip_hostname",
+                        title = "IP Address Hostname",
+                        weight = RiskCalculator.WEIGHT_IP_HOSTNAME,
+                        matchedDetail = parsed.hostname,
+                        explanation = "The URL uses an IP address instead of a conventional domain name."
                     )
                 )
             }
-        }
 
-        // 6. Excessive Subdomains (10 pts)
-        if (!parsed.isIpv4 && !parsed.isIpv6) {
-            val subCount = countSubdomains(parsed.hostname)
-            if (subCount >= 3) {
+            // 2. @ Character in Authority (30 pts)
+            if (parsed.hasUserInfo) {
                 indicators.add(
                     DetectedIndicator(
-                        id = "excessive_subdomains",
-                        title = "Excessive Subdomains",
-                        weight = RiskCalculator.WEIGHT_SUBDOMAINS,
-                        matchedDetail = "$subCount subdomains before domain",
-                        explanation = "The URL contains multiple subdomains that may make the destination difficult to recognize."
+                        id = "at_authority",
+                        title = "@ Character in Authority",
+                        weight = RiskCalculator.WEIGHT_AT_AUTHORITY,
+                        matchedDetail = "Actual host: \${parsed.hostname}",
+                        explanation = "The URL contains an @ character that may make the destination difficult to recognize."
                     )
                 )
             }
-        }
 
-        // 7. HTTP Scheme (10 pts)
-        if (parsed.scheme == "http") {
-            indicators.add(
-                DetectedIndicator(
-                    id = "http_scheme",
-                    title = "Unencrypted HTTP Scheme",
-                    weight = RiskCalculator.WEIGHT_HTTP,
-                    matchedDetail = "http:// (no TLS)",
-                    explanation = "The connection does not use TLS encryption. HTTP alone does not prove phishing."
+            // 3. Punycode Hostname (20 pts)
+            if (!parsed.isIpv4 && !parsed.isIpv6) {
+                val punyLabels = parsed.hostname.split('.').filter { it.startsWith("xn--") }
+                if (punyLabels.isNotEmpty()) {
+                    indicators.add(
+                        DetectedIndicator(
+                            id = "punycode_hostname",
+                            title = "Punycode Hostname",
+                            weight = RiskCalculator.WEIGHT_PUNYCODE,
+                            matchedDetail = punyLabels.joinToString(", "),
+                            explanation = "The hostname uses an internationalized domain representation that should be inspected carefully."
+                        )
+                    )
+                }
+            }
+
+            // 4. Suspicious Keywords (15 pts, counted once)
+            val haystack = "\${parsed.hostname} $decodedPath"
+            val matchedKeywords = suspiciousKeywords.filter { haystack.contains(it) }
+            if (matchedKeywords.isNotEmpty()) {
+                indicators.add(
+                    DetectedIndicator(
+                        id = "suspicious_keyword",
+                        title = "Suspicious Keyword Match",
+                        weight = RiskCalculator.WEIGHT_KEYWORD,
+                        matchedDetail = matchedKeywords.take(3).joinToString(", "),
+                        explanation = "The URL contains words sometimes associated with deceptive login or reward messages."
+                    )
                 )
-            )
+            }
+
+            // 5. Known URL Shortener (15 pts)
+            if (!parsed.isIpv4 && !parsed.isIpv6) {
+                val shortener = urlShorteners.firstOrNull { domain ->
+                    parsed.hostname == domain || parsed.hostname.endsWith(".$domain")
+                }
+                if (shortener != null) {
+                    indicators.add(
+                        DetectedIndicator(
+                            id = "url_shortener",
+                            title = "Known URL Shortener",
+                            weight = RiskCalculator.WEIGHT_SHORTENER,
+                            matchedDetail = shortener,
+                            explanation = "The shortened address may hide its final destination."
+                        )
+                    )
+                }
+            }
+
+            // 6. Excessive Subdomains (10 pts)
+            if (!parsed.isIpv4 && !parsed.isIpv6) {
+                val subCount = countSubdomains(parsed.hostname)
+                if (subCount >= 3) {
+                    indicators.add(
+                        DetectedIndicator(
+                            id = "excessive_subdomains",
+                            title = "Excessive Subdomains",
+                            weight = RiskCalculator.WEIGHT_SUBDOMAINS,
+                            matchedDetail = "$subCount subdomains before domain",
+                            explanation = "The URL contains multiple subdomains that may make the destination difficult to recognize."
+                        )
+                    )
+                }
+            }
+
+            // 7. HTTP Scheme (10 pts)
+            if (parsed.scheme == "http") {
+                indicators.add(
+                    DetectedIndicator(
+                        id = "http_scheme",
+                        title = "Unencrypted HTTP Scheme",
+                        weight = RiskCalculator.WEIGHT_HTTP,
+                        matchedDetail = "http:// (no TLS)",
+                        explanation = "The connection does not use TLS encryption. HTTP alone does not prove phishing."
+                    )
+                )
+            }
         }
 
         val score = RiskCalculator.calculateScore(indicators)
@@ -528,8 +659,9 @@ object UrlAnalyzer {
                 scheme = parsed.scheme,
                 riskScore = score,
                 riskLevel = classification.level,
+                isTelegramThreat = isTelegramThreat,
                 classificationMeaning = classification.meaning,
-                recommendation = classification.recommendation,
+                recommendation = if (isTelegramThreat) RiskCalculator.TELEGRAM_RECOMMENDATION else classification.recommendation,
                 disclaimer = RiskCalculator.DISCLAIMER,
                 detectedIndicators = indicators,
                 scanDate = timestamp
@@ -549,6 +681,65 @@ object UrlAnalyzer {
         URLDecoder.decode(value, StandardCharsets.UTF_8.name())
     } catch (_: Exception) {
         value
+    }
+}
+`,
+  },
+  {
+    path: 'app/src/main/java/com/linkshield/app/network/ThreatIntelClient.kt',
+    group: 'Scanner Engine',
+    language: 'kotlin',
+    description: 'Optional HTTP client calling your LinkShield server proxy (no Safe Browsing key inside APK).',
+    content: `package com.linkshield.app.network
+
+import com.linkshield.app.BuildConfig
+import org.json.JSONObject
+import java.io.BufferedOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+
+data class ThreatIntelOutcome(
+    val status: String,
+    val message: String
+)
+
+object ThreatIntelClient {
+    fun checkUrl(normalizedUrl: String): ThreatIntelOutcome {
+        val proxyUrl = BuildConfig.THREAT_INTEL_PROXY_URL.trim()
+        if (proxyUrl.isEmpty()) {
+            return ThreatIntelOutcome(
+                status = "unconfigured",
+                message = "Safe Browsing proxy not configured. Local and Telegram rules remain active."
+            )
+        }
+        if (normalizedUrl.startsWith("tg://", ignoreCase = true)) {
+            return ThreatIntelOutcome(
+                status = "unsupported_scheme",
+                message = "Safe Browsing checks HTTP/HTTPS URLs. Telegram deep links are checked locally."
+            )
+        }
+        return try {
+            val conn = (URL(proxyUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 5000
+                readTimeout = 5000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+            }
+            val body = JSONObject().put("url", normalizedUrl).toString().toByteArray(Charsets.UTF_8)
+            BufferedOutputStream(conn.outputStream).use { it.write(body) }
+            val text = conn.inputStream.bufferedReader().use { it.readText() }
+            val json = JSONObject(text)
+            ThreatIntelOutcome(
+                status = json.optString("status", "offline"),
+                message = json.optString("message", "Threat-intel response received.")
+            )
+        } catch (_: Exception) {
+            ThreatIntelOutcome(
+                status = "offline",
+                message = "Could not reach threat-intel proxy. Local and Telegram rules remain active."
+            )
+        }
     }
 }
 `,
@@ -576,14 +767,27 @@ data class ScanHistory(
 ) {
     fun toScanResult(): ScanResult {
         val classification = RiskCalculator.classify(riskScore)
-        val scheme = if (normalizedUrl.startsWith("http://")) "http" else "https"
-        val hostname = normalizedUrl
-            .substringAfter("://")
-            .substringBefore('/')
-            .substringBefore('?')
-            .substringBefore('#')
-            .substringAfterLast('@')
-            .substringBefore(':')
+        val isTelegramThreat = detectedIndicators.any {
+            it.id == "telegram_login_qr" ||
+                it.id == "telegram_lookalike" ||
+                it.id == "telegram_hijack_lure"
+        }
+        val scheme = when {
+            normalizedUrl.startsWith("tg://", ignoreCase = true) -> "tg"
+            normalizedUrl.startsWith("http://", ignoreCase = true) -> "http"
+            else -> "https"
+        }
+        val hostname = if (scheme == "tg") {
+            "tg://" + normalizedUrl.removePrefix("tg://").substringBefore('?').substringBefore('#')
+        } else {
+            normalizedUrl
+                .substringAfter("://")
+                .substringBefore('/')
+                .substringBefore('?')
+                .substringBefore('#')
+                .substringAfterLast('@')
+                .substringBefore(':')
+        }
 
         return ScanResult(
             url = url,
@@ -592,8 +796,9 @@ data class ScanHistory(
             scheme = scheme,
             riskScore = riskScore,
             riskLevel = riskLevel,
+            isTelegramThreat = isTelegramThreat,
             classificationMeaning = classification.meaning,
-            recommendation = classification.recommendation,
+            recommendation = if (isTelegramThreat) RiskCalculator.TELEGRAM_RECOMMENDATION else classification.recommendation,
             disclaimer = RiskCalculator.DISCLAIMER,
             detectedIndicators = detectedIndicators,
             scanDate = scanDate
@@ -640,7 +845,7 @@ class ScanDatabaseHelper(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Reserved for future schema migrations.
+        // Schema v1 remains fully compatible with LinkShield v2.0.
     }
 
     fun insertScan(result: ScanResult): Long {
