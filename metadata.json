@@ -1,0 +1,6 @@
+{
+  "name": "LinkShield",
+  "description": "Offline-first suspicious URL detection and phishing awareness Android app preview with complete Kotlin and Jetpack Compose source export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

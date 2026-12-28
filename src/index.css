@@ -1,0 +1,135 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: #020810;
+  --color-studio: #040d18;
+  --color-surface: #0a1826;
+  --color-surface-elevated: #0f2438;
+  --color-line: rgba(148, 224, 232, 0.16);
+  --color-accent: #22d3c5;
+  --color-accent-strong: #0ea58a;
+  --color-aurora-emerald: #0a9e74;
+  --color-aurora-cyan: #14b8d4;
+  --color-aurora-blue: #0c62b5;
+  --color-ink-primary: #f2fbfc;
+  --color-ink-secondary: #a2c3d2;
+  --color-ink-muted: #6f90a3;
+  --color-risk-low: #22c55e;
+  --color-risk-medium: #f59e0b;
+  --color-risk-high: #ef4444;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #020810;
+    color: #f2fbfc;
+    font-family: var(--font-body);
+    scroll-behavior: smooth;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+}
+
+.studio-backdrop {
+  background:
+    radial-gradient(65% 40% at 22% 10%, rgba(16, 175, 130, 0.2) 0%, rgba(2, 8, 16, 0) 68%),
+    radial-gradient(58% 38% at 78% 12%, rgba(20, 174, 214, 0.18) 0%, rgba(2, 8, 16, 0) 70%),
+    radial-gradient(45% 32% at 50% 42%, rgba(11, 118, 162, 0.12) 0%, rgba(2, 8, 16, 0) 72%),
+    #020810;
+}
+
+.inspo-top-glow {
+  background:
+    radial-gradient(110% 80% at 15% 0%, rgba(16, 178, 124, 0.9) 0%, rgba(11, 132, 116, 0.5) 42%, rgba(2, 10, 19, 0) 78%),
+    radial-gradient(95% 85% at 88% 0%, rgba(22, 178, 216, 0.85) 0%, rgba(10, 110, 152, 0.45) 46%, rgba(2, 10, 19, 0) 80%),
+    linear-gradient(180deg, #065f5a 0%, #053546 42%, #020b15 100%);
+}
+
+.inspo-welcome-bg {
+  background:
+    radial-gradient(95% 65% at 12% 0%, rgba(12, 168, 112, 0.95) 0%, rgba(10, 124, 104, 0.48) 45%, rgba(2, 10, 18, 0) 78%),
+    radial-gradient(85% 65% at 85% 6%, rgba(12, 142, 168, 0.65) 0%, rgba(3, 18, 30, 0) 75%),
+    linear-gradient(180deg, #04684f 0%, #032d3b 42%, #021121 72%, #031f44 100%);
+}
+
+.inspo-glass-tile {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(56, 206, 224, 0.34) 0%,
+      rgba(22, 122, 148, 0.28) 52%,
+      rgba(9, 44, 68, 0.48) 100%
+    );
+  box-shadow:
+    inset 0 1px 0 rgba(186, 248, 255, 0.35),
+    0 12px 26px -14px rgba(0, 0, 0, 0.8);
+}
+
+.inspo-glass-row {
+  background: linear-gradient(180deg, rgba(25, 38, 52, 0.88) 0%, rgba(14, 24, 34, 0.94) 100%);
+  box-shadow: inset 0 1px 0 rgba(190, 232, 245, 0.08);
+}
+
+.inspo-phone-shell {
+  box-shadow:
+    0 34px 90px -24px rgba(0, 0, 0, 0.95),
+    0 0 0 2px rgba(210, 242, 248, 0.82),
+    0 0 38px -12px rgba(28, 204, 198, 0.32);
+}
+
+.inspo-phone-shell-inactive {
+  box-shadow:
+    0 28px 70px -22px rgba(0, 0, 0, 0.9),
+    0 0 0 1.5px rgba(184, 228, 236, 0.45);
+}
+
+.aurora-header {
+  background:
+    radial-gradient(120% 90% at 14% 0%, rgba(16, 178, 124, 0.82) 0%, rgba(16, 178, 124, 0) 62%),
+    radial-gradient(110% 85% at 88% 4%, rgba(22, 178, 216, 0.78) 0%, rgba(22, 178, 216, 0) 62%),
+    linear-gradient(180deg, #075f58 0%, #052e3f 56%, #020a14 100%);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.custom-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.custom-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 214, 224, 0.24);
+  border-radius: 9999px;
+}
+
+.custom-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 214, 224, 0.42);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
