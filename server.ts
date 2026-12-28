@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import JSZip from 'jszip';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -434,6 +435,47 @@ async function startServer() {
     reports.splice(idx, 1);
     saveReports(reports);
     res.json({ ok: true });
+  });
+
+  app.get('/api/export-android', async (_req: Request, res: Response) => {
+    try {
+      const zip = new JSZip();
+      const rootFolder = zip.folder('LinkShield-Android');
+      if (!rootFolder) {
+        res.status(500).json({ error: 'Could not initialize ZIP archive.' });
+        return;
+      }
+
+      const rootFiles = ['settings.gradle.kts', 'build.gradle.kts', 'gradle.properties', 'README.md'];
+      for (const fileName of rootFiles) {
+        const fullPath = path.join(__dirname, fileName);
+        if (fs.existsSync(fullPath)) {
+          rootFolder.file(fileName, fs.readFileSync(fullPath));
+        }
+      }
+
+      const addDirRecursive = (absDir: string, relDir: string) => {
+        if (!fs.existsSync(absDir)) return;
+        for (const entry of fs.readdirSync(absDir, { withFileTypes: true })) {
+          const absEntry = path.join(absDir, entry.name);
+          const relEntry = path.posix.join(relDir, entry.name);
+          if (entry.isDirectory()) {
+            if (entry.name === 'build' || entry.name === '.gradle') continue;
+            addDirRecursive(absEntry, relEntry);
+          } else {
+            rootFolder.file(relEntry, fs.readFileSync(absEntry));
+          }
+        }
+      };
+      addDirRecursive(path.join(__dirname, 'app'), 'app');
+
+      const buffer = await zip.generateAsync({ type: 'nodebuffer' });
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', 'attachment; filename="LinkShield-Kotlin-Compose.zip"');
+      res.send(buffer);
+    } catch {
+      res.status(500).json({ error: 'Could not bundle the Android project.' });
+    }
   });
 
   if (process.env.NODE_ENV === 'production') {

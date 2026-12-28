@@ -1,0 +1,17 @@
+# Mark the browser preview harness as vendored so GitHub reports the native
+# Android Kotlin + Jetpack Compose project as the repository's primary language.
+src/** linguist-vendored
+server.ts linguist-vendored
+index.html linguist-vendored
+vite.config.ts linguist-vendored
+tsconfig.json linguist-vendored
+eslint.config.mjs linguist-vendored
+package.json linguist-vendored
+package-lock.json linguist-vendored
+bun.lock linguist-vendored
+public/** linguist-vendored
+data/** linguist-vendored
+
+# Ensure Kotlin & Gradle scripts are recognized accurately.
+*.kt linguist-language=Kotlin
+*.kts linguist-language=Kotlin
